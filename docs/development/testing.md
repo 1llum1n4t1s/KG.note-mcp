@@ -503,9 +503,11 @@ bun run test --coverage --coverage-reporter=lcov
 
 ## CI環境
 
-GitHub Actions では、main への push と main への pull request のたびに、Ubuntu と Windows で次を走らせます。
+GitHub Actions では、main への push と pull request のたびに、Ubuntu と Windows で次を走らせます。
 
 - biome・tsc・ast-grep による静的な検査
 - ユニットテスト・統合テスト・契約テスト・ゴールデンテスト
+
+Dependabot の PR は、依存の更新だけで、この検査が成功していれば、`dependabot-auto-merge.yml` が自動で `main` にマージします。
 
 E2Eテストは CI では走りません。開発用アカウントで、開発者が `scripts/run_e2e_dev.sh` から走らせます（[開発用アカウントでの実行](#開発用アカウントでの実行)）。

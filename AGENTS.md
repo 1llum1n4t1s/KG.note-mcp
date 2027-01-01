@@ -21,7 +21,7 @@ bun run test     # tests/unit・integration・contract・golden。tests/e2e は�
 bun run check    # Biome、tsc、ast-grep(規則は rules/、その検査は rule-tests/)
 ```
 
-CI(`.github/workflows/test.yml`)は、Ubuntu と Windows でこの 2 つと同じ検査を実行する。
+CI(`.github/workflows/dependency-validation.yml`)は、Ubuntu と Windows でこの 2 つと同じ検査を実行する。
 
 e2e は開発用アカウントでだけ、次のスクリプトから実行する。キーリングには本番のセッションがあることがあるため(詳細: `docs/development/testing.md`)。
 

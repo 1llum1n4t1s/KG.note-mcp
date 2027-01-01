@@ -20,7 +20,7 @@ Updated Files:
 - .claude/skills/constitution-checker/SKILL.md
 - .claude/skills/mcp-development/SKILL.md
 - .claude/skills/tdd-workflow/SKILL.md
-- .github/workflows/test.yml
+- .github/workflows/dependency-validation.yml
 -->
 
 # note-mcp Constitution
