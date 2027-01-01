@@ -134,7 +134,7 @@ Error: Failed to start capture session: investigator はキーリングのセッ
 
 - 同じ `domain` で動いていれば、そのセッションをそのまま使い、上と同じ文言を返します
 - `domain` が違えば、セッションを変えずにエラーを返します
-- 記録が途中で止まっている、ブラウザが閉じている、ツールが操作するタブ（最初のタブ）が閉じている、のどれかなら、その理由をエラーで返します
+- 記録が途中で止まっている、ブラウザが閉じている、ツールが操作するタブ（最初のタブ）が閉じている、そのタブがクラッシュした（`The browser tab the tools act on has crashed`）、のどれかなら、その理由をエラーで返します
 
 ```
 Error: Failed to start capture session: A capture session is already running for domain: note.com. Call investigator_stop_capture before starting another one.
@@ -423,7 +423,7 @@ PNG の画像 1 つを、MCP の画像（`ImageContent`、MIME タイプは `ima
 ]
 ```
 
-`url` は切り詰めずに全体を返し、`pattern` は URL 全体から探します（JavaScript の正規表現。大文字・小文字を区別します）。対象のメソッドは GET・POST・PUT・DELETE・PATCH で、WebSocket は接続につき 1 件です（`GET` と `wss://` の URL、`status` は 101）。まだ終わっていないリクエストと、ブラウザのキャッシュや Service Worker が答えてサーバーに送らなかったリクエストは含みません。CLI の `analyze`・`export` では、どちらも見られます。
+`url` は切り詰めずに全体を返し、`pattern` は URL 全体から探します（JavaScript の正規表現。大文字・小文字を区別します）。対象のメソッドは GET・POST・PUT・DELETE・PATCH で、WebSocket は接続につき 1 件です（`GET` と `wss://` の URL、`status` は 101）。まだ終わっていないリクエストと、ブラウザのキャッシュや Service Worker が答えてサーバーに送らなかったリクエストは含みません。出どころが分からないもの（キャッシュが答えたリダイレクトや、PDF の表示用ページの分の 2 件目など、`served_from` の無い記録）は含みます。除いたものも、CLI の `analyze`・`export` では見られます。
 
 キャプチャの途中でも呼べます。終わったリクエストの記録を書き終えてから返します。
 

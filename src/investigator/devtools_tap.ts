@@ -33,11 +33,6 @@ export interface TappedSocket extends TappedMessages {
   readonly response: TappedResponse | null;
 }
 
-/** Receives the preflights of the watched pages. */
-export interface PreflightListener {
-  onPreflight(preflight: Preflight): void;
-}
-
 type HeadersOnTheWire = Partial<Pick<Preflight, "sentHeaders" | "receivedHeaders">>;
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
@@ -70,14 +65,17 @@ function headerLines(headers: Readonly<Record<string, string>>): HeaderLine[] {
 export class DevToolsTap {
   /** What Playwright does not give as it was. */
   readonly bodies: TappedBodies;
-  readonly #listener: PreflightListener;
+  readonly #onPreflight: (preflight: Preflight) => void;
   readonly #accepts: (url: string) => boolean;
   readonly #preflights = new Set<Mutable<Preflight>>();
   readonly #sockets = new Map<string, SocketsOfUrl>();
 
-  /** @param accepts Tells whether the traffic of a URL is recorded; the rest is not read */
-  constructor(listener: PreflightListener, accepts: (url: string) => boolean) {
-    this.#listener = listener;
+  /**
+   * @param onPreflight Receives the preflights of the watched pages
+   * @param accepts Tells whether the traffic of a URL is recorded; the rest is not read
+   */
+  constructor(onPreflight: (preflight: Preflight) => void, accepts: (url: string) => boolean) {
+    this.#onPreflight = onPreflight;
     this.#accepts = accepts;
     this.bodies = new TappedBodies(accepts);
   }
@@ -93,7 +91,7 @@ export class DevToolsTap {
 
   /** Reports the preflights that are still running. */
   reportRunningPreflights(): void {
-    for (const preflight of this.#preflights) this.#listener.onPreflight(preflight);
+    for (const preflight of this.#preflights) this.#onPreflight(preflight);
     this.#preflights.clear();
   }
 
@@ -113,7 +111,6 @@ export class DevToolsTap {
       if (countReported() > 1) return NOT_TOLD_APART;
       return "Chrome did not report the handshake, as in a worker or a frame of another site";
     }
-    // Another one may have been reported only to one side so far
     const wasSent = sockets.only !== null && sockets.only.requestHeaders !== null;
     await sockets.only?.settle();
     const { only } = sockets;
@@ -139,7 +136,7 @@ export class DevToolsTap {
       open.delete(requestId);
       if (!this.#preflights.delete(preflight)) return;
       Object.assign(preflight, { failure, finishedAt: new Date() });
-      this.#listener.onPreflight(preflight);
+      this.#onPreflight(preflight);
     };
     session.on("Network.requestWillBeSent", ({ requestId, request, initiator }) => {
       if (initiator.type !== "preflight" || !this.#accepts(request.url)) return;

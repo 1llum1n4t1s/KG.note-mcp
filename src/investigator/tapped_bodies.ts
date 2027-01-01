@@ -1,5 +1,5 @@
 import type { CDPSession, Request } from "playwright-core";
-import { METHODS_WITHOUT_BODY, multipartBoundary } from "./capture_body.ts";
+import { headerValue, METHODS_WITHOUT_BODY, multipartBoundary } from "./capture_body.ts";
 
 export const tappedBodyLimits = {
   /** How long a body is kept after its request ended. Longer than the recorder takes to ask for it. */
@@ -43,18 +43,16 @@ type Headers = Readonly<Record<string, string>>;
 /** What Playwright does not load again, unless it was fetched ahead of its use. */
 const TYPES_LOADED_ONCE: ReadonlySet<string> = new Set(["document", "eventsource", "fetch", "xhr"]);
 
-function headerOf(headers: Headers, name: string): string | null {
-  return Object.entries(headers).find(([header]) => header.toLowerCase() === name)?.[1] ?? null;
-}
-
 function isLoadedOnce(method: string, resourceType: string, headers: Headers): boolean {
   if (method !== "GET") return true;
-  return TYPES_LOADED_ONCE.has(resourceType.toLowerCase()) && headerOf(headers, "sec-purpose") === null;
+  return (
+    TYPES_LOADED_ONCE.has(resourceType.toLowerCase()) && headerValue(Object.entries(headers), "sec-purpose") === null
+  );
 }
 
 /** Reads the length as Playwright does, which also takes what is no length, such as 1e3. */
 function declaresBody(headers: Headers): boolean {
-  return Boolean(Number(headerOf(headers, "content-length") ?? 0));
+  return Boolean(Number(headerValue(Object.entries(headers), "content-length") ?? 0));
 }
 
 /**
@@ -101,7 +99,6 @@ async function readSentBody(session: CDPSession, requestId: string): Promise<Buf
     const { postData, base64Encoded } = await session.send("Network.getRequestPostData", { requestId });
     return Buffer.from(postData, base64Encoded ? "base64" : "utf8");
   } catch {
-    // The caller records that the body is missing
     return null;
   }
 }
@@ -156,7 +153,6 @@ export class TappedBodies {
       setTimeout(() => this.#bodies.delete(body), tappedBodyLimits.keepMs).unref();
     };
     session.on("Network.requestWillBeSent", ({ requestId, type = "Other", request, redirectResponse }) => {
-      // The steps of a redirect all have one ID
       dropAnswer(requestId);
       setTimes(requestId, redirectResponse?.timing);
       end(requestId);
@@ -169,10 +165,9 @@ export class TappedBodies {
       }
       if (hasPostData !== true || METHODS_WITHOUT_BODY.has(method)) return;
       if (postDataEntries?.every((entry) => entry.bytes !== undefined)) return;
-      const boundary = multipartBoundary(headerOf(headers, "content-type"));
+      const boundary = multipartBoundary(headerValue(Object.entries(headers), "content-type"));
       keep(requestId, { method, url, boundary, bytes: readSentBody(session, requestId), readAnswer: null });
     });
-    // Its times are those of the answer that the cache of the page has kept
     session.on("Network.requestServedFromCache", ({ requestId }) => dropAnswer(requestId));
     session.on("Network.responseReceived", ({ requestId, response }) => {
       if (response.fromDiskCache === true || !declaresBody(response.headers)) dropAnswer(requestId);
@@ -180,7 +175,6 @@ export class TappedBodies {
     });
     session.on("Network.loadingFinished", ({ requestId }) => end(requestId));
     session.on("Network.loadingFailed", ({ requestId }) => end(requestId));
-    // A tab that is closed does not report the end of its requests
     session.on("close", () => {
       for (const requestId of [...open.keys()]) end(requestId);
     });

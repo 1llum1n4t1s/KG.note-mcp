@@ -11,6 +11,7 @@ import { CaptureFileWriter } from "../../src/investigator/capture_file.ts";
 import { CaptureSessionManager } from "../../src/investigator/core.ts";
 import { registerInvestigatorTools } from "../../src/investigator/mcp_tools.ts";
 import * as annotations from "../../src/tool_annotations.ts";
+import { ToolServer } from "../../src/tools/tool_server.ts";
 import { afterTest, setEnv } from "../helpers/after_test.ts";
 import { type FakeLaunches, fakeLaunches, useFileSession } from "../helpers/capture.ts";
 import { captureLogs } from "../helpers/logs.ts";
@@ -204,6 +205,54 @@ describe("the tools of the page", () => {
 
     expect(isError).toBe(true);
     expect(text).toContain('Unknown key: "Nope"');
+  });
+});
+
+describe("a failure to type or click", () => {
+  const secret = "not-a-real-password";
+  const callLog = `\nCall log:\n  fill("${secret}")\n    - locator resolved to <input value="${secret}"/>`;
+
+  test.each([
+    [
+      "another failure",
+      "investigator_type",
+      new Error(`page.fill: Error: Element is not an <input>${callLog}`),
+      "Element is not an <input>",
+    ],
+    [
+      "a timeout",
+      "investigator_type",
+      new errors.TimeoutError(`page.fill: Timeout 30000ms exceeded.${callLog}`),
+      "Typing into '#a' timed",
+    ],
+    [
+      "a click in a closed tab",
+      "investigator_click",
+      new Error(`page.click: Target page has been closed${callLog}`),
+      "Target page has been closed",
+    ],
+  ])("keeps the text out of the result and the log: %s", async (_name, tool, failure, told) => {
+    const logs = captureLogs();
+    const sessions = new CaptureSessionManager();
+    afterTest(() => sessions.close());
+    const server = new ToolServer();
+    registerInvestigatorTools(server, sessions);
+    const other = new Client({ name: "test", version: "0" });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverSide), other.connect(clientSide)]);
+    afterTest(() => other.close());
+    await other.callTool({ name: "investigator_start_capture", arguments: { domain: "note.com" } });
+    launches.browser.page.failure = failure;
+
+    const result = await other.callTool({
+      name: tool,
+      arguments: { selector: "#a", ...(tool === "investigator_type" ? { text: secret } : {}) },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).toContain(told);
+    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(logs.text).not.toContain(secret);
   });
 });
 

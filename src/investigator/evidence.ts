@@ -128,11 +128,6 @@ export function readHeadersAsSent(lines: readonly HeaderLine[] | null, known: re
   return lines === null ? { lines: known, failure: NOT_AS_SENT } : { lines, failure: null };
 }
 
-/** Returns the headers of a WebSocket whose handshake is not known, and of which not even the response is. */
-export function unknownHandshake(reason: string): JudgedHeaders {
-  return toJudgedHeaders([], reason);
-}
-
 /**
  * Judges the headers of a response: they are whole if the request was sent, and nothing the page got is missing in them.
  *
@@ -232,7 +227,6 @@ function doubtOf(bytes: Buffer, facts: ReceivedFacts): string | undefined {
   if (isReadInPart) return "Chrome may stop reading an image or a video before its end, and does not tell";
   if (facts.servedFrom === "service_worker")
     return "A service worker gave the body, and does not tell whether it is whole";
-  // Chrome reports a failure if the end that these announce does not come
   const isChunked = /(?:^|,)\s*chunked\s*$/i.test(headerValue(known, "transfer-encoding") ?? "");
   if (!facts.isFramed && !isChunked && length === null) {
     return "The end of the connection ended the response, which does not tell whether it is whole";

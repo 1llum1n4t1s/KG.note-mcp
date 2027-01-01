@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Browser, BrowserContext, Page } from "playwright-core";
+import { type Browser, type BrowserContext, errors, type Page } from "playwright-core";
 import { SessionManager } from "../auth/session.ts";
 import { sessionBrowserCookies } from "../browser/cookies.ts";
 import { launchChromium } from "../browser/manager.ts";
@@ -72,6 +72,7 @@ export class CaptureSession {
   #browser: Browser | null = null;
   #context: BrowserContext | null = null;
   #page: Page | null = null;
+  #crashed = false;
 
   /**
    * Creates the capture file and opens the browser.
@@ -96,6 +97,9 @@ export class CaptureSession {
     this.#recorder = new TrafficRecorder(this.#writer, domain || null);
     this.#recorder.attach(this.#context);
     this.#page = await this.#context.newPage();
+    this.#page.on("crash", () => {
+      this.#crashed = true;
+    });
     await this.#recorder.flush();
     if (restoreSession) await this.#restoreSession(this.#context);
     signal?.throwIfAborted();
@@ -140,6 +144,7 @@ export class CaptureSession {
     if (failure !== null) return failure;
     if (this.#browser?.isConnected() !== true) return "The browser is closed";
     if (this.#page === null || this.#page.isClosed()) return "The browser tab the tools act on is closed";
+    if (this.#crashed) return "The browser tab the tools act on has crashed";
     return null;
   }
 
@@ -156,6 +161,7 @@ export class CaptureSession {
     this.#browser = null;
     this.#context = null;
     this.#page = null;
+    this.#crashed = false;
 
     const steps: CloseStep[] = [];
     if (recorder !== null) steps.push(["Stopping the recording", () => recorder.stop()]);
@@ -167,7 +173,6 @@ export class CaptureSession {
     } catch (error) {
       closeFailure = error;
     }
-    // Only now is the last traffic written
     const failure = recorder?.failure ?? null;
     if (failure !== null) throw recordingError(failure, closeFailure);
     if (closeFailure !== undefined) throw closeFailure;
@@ -185,13 +190,15 @@ export class CaptureSession {
   }
 
   async click(selector: string): Promise<string> {
-    await this.#activePage().click(selector);
+    const page = this.#activePage();
+    await withoutCallLog(() => page.click(selector));
     return `Clicked ${selector}`;
   }
 
   /** Puts a text into an element at once. */
   async typeText(selector: string, text: string): Promise<string> {
-    await this.#activePage().fill(selector, text);
+    const page = this.#activePage();
+    await withoutCallLog(() => page.fill(selector, text));
     return `Typed text into ${selector}`;
   }
 
@@ -223,11 +230,11 @@ export class CaptureSession {
    * @throws CaptureError if the recording ended by itself or the capture file cannot be read to its end
    */
   async getTraffic(pattern?: string): Promise<TrafficItem[]> {
-    if (this.#writer === null || this.#recorder === null) throw new CaptureError(SESSION_NOT_STARTED);
-    const file = this.#writer.path;
-    await this.#recorder.flush();
-    // What was done after the recording had ended would look as if it sent nothing
-    if (this.#recorder.failure !== null) throw new CaptureError(this.#recorder.failure);
+    const [writer, recorder] = [this.#writer, this.#recorder];
+    if (writer === null || recorder === null) throw new CaptureError(SESSION_NOT_STARTED);
+    const file = writer.path;
+    await recorder.flush();
+    if (recorder.failure !== null) throw new CaptureError(recorder.failure);
     if (isMissing(file)) throw new CaptureError(`Capture file not found: ${file}`);
     const { entries, truncated } = readCaptureFile(file);
     if (truncated) throw new CaptureError(truncatedMessage(file, entries.length));
@@ -269,6 +276,21 @@ export class CaptureSession {
       await file.writeFile(JSON.stringify(traffic, null, 2));
     });
     return `Exported ${traffic.length} requests to ${outputPath}`;
+  }
+}
+
+/**
+ * Runs an action of Playwright on an element.
+ *
+ * @throws The `TimeoutError` of Playwright as it is; another failure as an error with its first line only, as the call
+ *   log of Playwright quotes the typed text and the attributes of the element, such as the value of a password field
+ */
+async function withoutCallLog(action: () => Promise<void>): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) throw error;
+    throw new Error(errorMessage(error).split("\n", 1)[0]);
   }
 }
 
@@ -353,7 +375,6 @@ export class CaptureSessionManager {
 
   async #start(domain: string, signal: AbortSignal | undefined): Promise<ActiveCapture> {
     const directory = captureDataDir();
-    await mkdir(directory, { recursive: true });
     const outputFile = join(directory, `capture_${Math.floor(Date.now() / 1000)}.jsonl`);
     const session = new CaptureSession();
     try {
@@ -411,7 +432,6 @@ export async function runCaptureSession(options: CaptureRunOptions): Promise<voi
     await untilAborted(openInitialPage(page, options.initialUrl), options.signal);
     await untilAborted(session.waitForClose(), options.signal);
   } catch (error) {
-    // A failure of the close must not replace what ended the capture
     await closeAll([["Closing the capture session", () => session.close()]], error);
     throw error;
   }
@@ -422,7 +442,6 @@ async function openInitialPage(page: Page, url: string): Promise<void> {
   try {
     await page.goto(url, { timeout: NAVIGATION_TIMEOUT_MS, waitUntil: "domcontentloaded" });
   } catch (error) {
-    // The user sees the page and can go on by hand
     logger.warning("Auto-navigation failed. Navigate manually in the browser", error);
   }
 }

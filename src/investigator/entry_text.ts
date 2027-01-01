@@ -1,5 +1,6 @@
 import { headerValue } from "./capture_body.ts";
 import type { BodyFields, CaptureEntry, HeaderFields } from "./capture_file.ts";
+import { wasSent } from "./filters.ts";
 
 const INDENT = "    ";
 /** Those of a recorded body could change what the terminal shows. */
@@ -23,7 +24,6 @@ function bodyLines(message: BodyFields, contentType: string | null): string[] {
   }
   if (!body) return lines;
   if (body_encoding === "text") return [...lines, ...indented(body)];
-  // The text fields of an upload are shown, and the bytes of its files as replacement characters
   if (contentType?.toLowerCase().startsWith("multipart/")) {
     return [...lines, `${INDENT}(not all text)`, ...indented(Buffer.from(body, "base64").toString("utf8"))];
   }
@@ -41,8 +41,7 @@ function messageLines(message: BodyFields & HeaderFields): string[] {
 
 function responseLine(entry: CaptureEntry, response: NonNullable<CaptureEntry["response"]>): string {
   const status = [response.status_code, response.reason, bodySize(response)].filter((part) => part !== "").join(" ");
-  const sent = entry.served_from === undefined || entry.served_from === "network";
-  return ` << ${status}${sent ? "" : ` (from ${entry.served_from?.replace("_", " ")})`}`;
+  return ` << ${status}${wasSent(entry) ? "" : ` (from ${entry.served_from?.replace("_", " ")})`}`;
 }
 
 /** Returns what analyze shows of an entry, and searches with --pattern. */

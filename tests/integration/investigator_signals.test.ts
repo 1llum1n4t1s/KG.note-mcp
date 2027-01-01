@@ -28,7 +28,6 @@ function startCapture(mode: "ends" | "hangs"): {
   return { child, readUntil };
 }
 
-// Windows sends no signals to a process; the handlers are covered there by the unit tests of the CLI
 describe.skipIf(process.platform === "win32")("a capture that gets a signal", () => {
   test.each([
     ["SIGINT", 130],

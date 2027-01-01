@@ -1,6 +1,6 @@
 import "../isolation.ts";
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { notesOf } from "../../src/errors.ts";
 import { CaptureError } from "../../src/investigator/capture_error.ts";
@@ -66,6 +66,17 @@ describe("getOrCreate", () => {
     expect(error.message).toBe(
       "APP_DATA_DIR が設定されていません。キャプチャの保存先のディレクトリを APP_DATA_DIR で指定してください",
     );
+    expect(launches.options).toEqual([]);
+  });
+
+  test("tells that the capture file cannot be created if APP_DATA_DIR is a file", async () => {
+    const file = join(makeTempDir(), "file");
+    writeFileSync(file, "");
+    setEnv("APP_DATA_DIR", file);
+
+    const error = await errorOf(CaptureError, () => sessions.getOrCreate("note.com"));
+
+    expect(error.message).toStartWith(`Could not create the capture file ${join(file, "capture_")}`);
     expect(launches.options).toEqual([]);
   });
 

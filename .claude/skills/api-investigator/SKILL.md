@@ -468,7 +468,7 @@ investigator_get_traffic(pattern: str | None = None) -> str
 |-----------|-----|-----------|------|
 | pattern | str | None | URLパターンでフィルタ（正規表現） |
 
-**戻り値**: トラフィック一覧（JSON形式）。サーバーに送ったリクエストとその応答が 1 件で、`status` は応答のステータスコード（応答が無く失敗したら 0）。`url` は切らず、`pattern` は URL 全体から探す（大文字・小文字を区別）。まだ終わっていないリクエストと、キャッシュが答えたリクエストは含まない。記録が途中で止まっていると、途中までの一覧ではなく `Error: The recording stopped ...` を返す
+**戻り値**: トラフィック一覧（JSON形式）。サーバーに送ったリクエストとその応答が 1 件で、`status` は応答のステータスコード（応答が無く失敗したら 0）。`url` は切らず、`pattern` は URL 全体から探す（大文字・小文字を区別）。まだ終わっていないリクエストと、キャッシュや Service Worker が答えたリクエストは含まない。出どころが分からないもの（キャッシュが答えたリダイレクトなど）は含む。記録が途中で止まっていると、途中までの一覧ではなく `Error: The recording stopped ...` を返す
 
 #### investigator_analyze
 
@@ -483,7 +483,7 @@ investigator_analyze(pattern: str, method: str | None = None) -> str
 | pattern | str | - | URLパターン（正規表現） |
 | method | str | None | HTTPメソッドでフィルタ |
 
-**戻り値**: 分析結果（リクエスト/レスポンス詳細）
+**戻り値**: パターンに一致したリクエストの数と、URL ごとの件数（多い順）。`method` を指定すると、そのメソッドだけを数える。一致が無ければ `No traffic matching pattern: <パターン>`
 
 #### investigator_export
 

@@ -23,7 +23,6 @@ describe("git ignores", () => {
     expect(documentedOutputs()).toContain("citation.jsonl");
   });
 
-  // What the Python version wrote may still lie in a working copy
   test.each([
     ...new Set([
       "traffic.json",

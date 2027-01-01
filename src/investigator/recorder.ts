@@ -1,7 +1,7 @@
 import type { BrowserContext, Page, Request, Response, WebSocket } from "playwright-core";
 import { errorMessage, errorTypeName } from "../errors.ts";
 import { getLogger } from "../logger.ts";
-import { sleep } from "../utils/wait.ts";
+import { withTimeLimit } from "../utils/wait.ts";
 import { type HeaderLine, headerValue, multipartBoundary } from "./capture_body.ts";
 import type { CaptureFileWriter, MessageFields, ServedFrom } from "./capture_file.ts";
 import { DevToolsTap, type Preflight, type TappedResponse, type TappedSocket } from "./devtools_tap.ts";
@@ -18,7 +18,6 @@ import {
   type ReadHeaders,
   readHeadersAsSent,
   toMessage,
-  unknownHandshake,
   wereSent,
 } from "./evidence.ts";
 import { matchesDomain } from "./filters.ts";
@@ -71,18 +70,8 @@ type Within = <T>(work: Promise<T>) => Promise<T>;
 function readLimit(): Within {
   const { readMs } = recorderLimits;
   const end = performance.now() + readMs;
-  return async (work) => {
-    const limit = new AbortController();
-    const late = sleep(Math.max(0, end - performance.now()), limit.signal).then(() => {
-      throw new Error(`Chrome did not give it within ${readMs / 1000} seconds`);
-    });
-    try {
-      return await Promise.race([work, late]);
-    } finally {
-      late.catch(() => undefined);
-      limit.abort();
-    }
-  };
+  const message = `Chrome did not give it within ${readMs / 1000} seconds`;
+  return (work) => withTimeLimit(Math.max(0, end - performance.now()), message, () => work);
 }
 
 /** Returns what tells a multipart request from others, which as a rule have another boundary, or null. */
@@ -186,7 +175,10 @@ export class TrafficRecorder {
   constructor(writer: CaptureFileWriter, domain: string | null) {
     this.#writer = writer;
     this.#domain = domain;
-    this.#tap = new DevToolsTap(this, (url) => this.#accepts(url));
+    this.#tap = new DevToolsTap(
+      (preflight) => this.#onPreflight(preflight),
+      (url) => this.#accepts(url),
+    );
   }
 
   /** Why the recording ended by itself, or null while it goes on. */
@@ -207,9 +199,13 @@ export class TrafficRecorder {
     });
   }
 
-  /** Waits until the tabs are watched, and the entries of the requests that have ended are in the file. */
+  /**
+   * Waits until the tabs are watched, and the entries of the requests that have ended are in the file.
+   *
+   * It does not wait for what ends after the call.
+   */
   async flush(): Promise<void> {
-    while (this.#writing.size > 0) await Promise.all(this.#writing);
+    await Promise.all(this.#writing);
   }
 
   /**
@@ -223,9 +219,7 @@ export class TrafficRecorder {
     if (isOpen && !this.#isIdle()) {
       const { promise, resolve } = Promise.withResolvers<void>();
       this.#idle = resolve;
-      const limit = new AbortController();
-      await Promise.race([promise, sleep(recorderLimits.stopMs, limit.signal).catch(() => undefined)]);
-      limit.abort();
+      await withTimeLimit(recorderLimits.stopMs, "Requests are still running", () => promise).catch(() => undefined);
     }
     this.#tap.reportRunningPreflights();
     this.#state = "stopped";
@@ -237,7 +231,7 @@ export class TrafficRecorder {
     await this.flush();
   }
 
-  onPreflight(preflight: Preflight): void {
+  #onPreflight(preflight: Preflight): void {
     if (this.#state === "stopped") return;
     const { url, method, headers, sentHeaders, response, receivedHeaders, startedAt, finishedAt, failure } = preflight;
     const sent = judgeSentHeaders({ lines: sentHeaders ?? headers, failure: null });
@@ -320,7 +314,6 @@ export class TrafficRecorder {
     if (pending === undefined) return;
     pending.response = response;
     if (mayBeLoadedAgain(pending.request, response.status(), response.headers())) return;
-    // Asked for now: once the page has gone on to another one, Chrome no longer has the body
     pending.body = response.body();
     pending.body.catch(() => undefined);
   }
@@ -428,7 +421,6 @@ export class TrafficRecorder {
     const [headers, read, framed, transferred] = await Promise.all([
       readHeaders(response.headersArray(), known, within),
       hasEnded ? readBody(pending.body ?? this.#readAnswer(request, sent), within) : { missing: NOT_FINISHED },
-      // Chrome does not tell these before the end
       hasEnded ? isFramed(response, within) : false,
       hasEnded ? readTransferred(response, within) : null,
     ]);
@@ -457,10 +449,9 @@ export class TrafficRecorder {
     const method = "GET";
     const found = await this.#findSocket(url);
     const socket = typeof found === "string" ? null : found;
-    const sent =
-      typeof found === "string"
-        ? unknownHandshake(found)
-        : judgeSentHeaders({ lines: found.requestHeaders ?? [], failure: null });
+    const sent = judgeSentHeaders(
+      typeof found === "string" ? { lines: [], failure: found } : { lines: found.requestHeaders ?? [], failure: null },
+    );
     return {
       id: pending.id,
       kind: "websocket",

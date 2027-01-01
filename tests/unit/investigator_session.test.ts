@@ -179,7 +179,14 @@ describe("start", () => {
     await startSession();
 
     expect(launches.options).toEqual([
-      { headless: false, chromiumSandbox, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false },
+      {
+        headless: false,
+        chromiumSandbox,
+        timeout: 30_000,
+        handleSIGINT: false,
+        handleSIGTERM: false,
+        handleSIGHUP: false,
+      },
     ]);
   });
 
@@ -408,6 +415,19 @@ describe("getTraffic", () => {
     expect(error.message).toStartWith("The recording stopped during the capture: Error: disk full");
   });
 
+  test("returns the traffic although the session is closed meanwhile", async () => {
+    const session = await startSession();
+    const body = Promise.withResolvers<Buffer>();
+    launches.browser.context.exchange({}, { body: body.promise });
+
+    const traffic = session.getTraffic();
+    const closing = session.close();
+    body.resolve(Buffer.from("a"));
+
+    expect(await traffic).toEqual([{ method: "GET", url: "https://note.com/", status: 200 }]);
+    await closing;
+  });
+
   test("fails if the file is gone", async () => {
     const session = await sessionWith(["https://note.com/"]);
     await session.getTraffic();
@@ -513,6 +533,26 @@ describe("the state", () => {
     launches.browser.page.close();
 
     expect(session.stoppedReason()).toBe("The browser tab the tools act on is closed");
+  });
+
+  test("is not running with the tab of the tools crashed, until the next start", async () => {
+    const session = await startSession();
+    launches.browser.page.emit("crash");
+
+    expect(session.stoppedReason()).toBe("The browser tab the tools act on has crashed");
+    expect(session.isRecording()).toBe(true);
+
+    await session.close();
+    await session.start({ output, restoreSession: false });
+    expect(session.stoppedReason()).toBeNull();
+  });
+
+  test("goes on if another tab crashes", async () => {
+    const session = await startSession();
+    const other = await launches.browser.context.newPage();
+    other.emit("crash");
+
+    expect(session.stoppedReason()).toBeNull();
   });
 
   test("is not running once the recording has stopped", async () => {

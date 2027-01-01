@@ -1348,6 +1348,24 @@ describe("stop", () => {
   });
 });
 
+test("flush does not wait for a request that ended after it was called", async () => {
+  recorderLimits.readMs = 5_000;
+  const recorder = await record();
+  const first = Promise.withResolvers<Buffer>();
+  const second = Promise.withResolvers<Buffer>();
+  context.exchange({ url: "https://note.com/1" }, { body: first.promise });
+  const flushed = recorder.flush().then(() => "flushed");
+  context.exchange({ url: "https://note.com/2" }, { body: second.promise });
+  first.resolve(Buffer.from("a"));
+
+  const result = await Promise.race([flushed, Bun.sleep(1_000).then(() => "still waiting")]);
+  second.resolve(Buffer.from("b"));
+  await recorder.flush();
+
+  expect(result).toBe("flushed");
+  expect(entries()).toHaveLength(2);
+});
+
 test("a file that cannot be written ends the recording with a reason, and nothing is written after the gap", async () => {
   const logs = captureLogs();
   const recorder = await record();
