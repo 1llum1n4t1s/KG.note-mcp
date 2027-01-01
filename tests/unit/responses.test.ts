@@ -149,9 +149,6 @@ const REQUIRED_ITEMS: readonly [name: string, schema: ZodType, fixture: string, 
   ["noteDetail", noteDetailResponse, "note_detail.json", "data.hashtag_notes"],
   ["draftDetail", draftDetailResponse, "note_detail_draft_true_draft.json", "data.embedded_contents"],
   ["draftDetail", draftDetailResponse, "note_detail_draft_true_draft.json", "data.embedded_contents.0.key"],
-  ["draftDetail", draftDetailResponse, "note_detail_draft_true_published.json", "data.embedded_contents"],
-  ["draftDetail", draftDetailResponse, "note_detail_draft_true_published_edits.json", "data.embedded_contents"],
-  ["draftDetail", draftDetailResponse, "note_detail_draft_true_deleted.json", "data.embedded_contents"],
   ["createNote", createNoteResponse, "create_note.json", "data.id"],
   ["createNote", createNoteResponse, "create_note.json", "data.key"],
   ["actionResult", actionResultResponse, "draft_save.json", "data.result"],
@@ -182,8 +179,13 @@ const REQUIRED_ITEMS: readonly [name: string, schema: ZodType, fixture: string, 
 ];
 
 describe("recorded responses", () => {
+  const checkedForValidityOnly = ["published", "published_edits", "deleted"].map(
+    (kind) => ["draftDetail", draftDetailResponse, `note_detail_draft_true_${kind}.json`] as const,
+  );
   const recorded = new Map(
-    REQUIRED_ITEMS.map(([name, schema, fixture]) => [`${name} ${fixture}`, { schema, fixture }]),
+    [...REQUIRED_ITEMS, ...checkedForValidityOnly].map(
+      ([name, schema, fixture]) => [`${name} ${fixture}`, { schema, fixture }] as const,
+    ),
   );
 
   test.each([...recorded])("%s is valid", (_id, { schema, fixture }) => {
@@ -293,7 +295,6 @@ describe("the article of a detail", () => {
       status: "draft",
       title: itemOf(body, "data", "name"),
       url: itemOf(body, "data", "note_url"),
-      createdAt: itemOf(body, "data", "created_at"),
       tags: [],
     });
   });
@@ -375,6 +376,20 @@ describe("the title and body of the draft edits (Issue #261)", () => {
     expect(draftBody(detail)).toBe("<p>b</p>");
   });
 
+  test("an emptied body of the draft edits stays empty", () => {
+    const detail = detailWith({ body: "<p>published</p>", note_draft: { body: "" } });
+
+    expect(draftBody(detail)).toBe("");
+    expect(articleFromDetail(detail).body).toBe("");
+  });
+
+  test.each([{ note_draft: { body: null } }, { note_draft: {} }, { note_draft: null }])(
+    "the article's body is used with %j",
+    (draft) => {
+      expect(draftBody(detailWith({ body: "<p>b</p>", ...draft }))).toBe("<p>b</p>");
+    },
+  );
+
   test.each([null, ""])("the draft name %p leaves the article's title", (name) => {
     expect(draftTitle(detailWith({ name: "Title", note_draft: { name, body: "<p>x</p>" } }))).toBe("Title");
   });
@@ -412,7 +427,6 @@ describe("the article of a list", () => {
     expect(articlesOf(body)[0]).toMatchObject({
       id: String(itemOf(body, "data", "notes", 0, "id")),
       key: itemOf(body, "data", "notes", 0, "key"),
-      createdAt: itemOf(body, "data", "notes", 0, "createdAt"),
     });
   });
 

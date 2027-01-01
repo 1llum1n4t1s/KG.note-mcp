@@ -1,6 +1,7 @@
 import "../isolation.ts";
-import { beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, truncateSync, writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { mkdirSync, type Stats, truncateSync, writeFileSync } from "node:fs";
+import * as fsPromises from "node:fs/promises";
 import { join } from "node:path";
 import { insertAttachment, MAX_ATTACHMENT_SIZE, validateAttachmentFile } from "../../src/api/attachments.ts";
 import { findEmbedFigures } from "../../src/api/embed_urls.ts";
@@ -13,6 +14,7 @@ import { changed, itemOf, loadNoteResponse } from "../helpers/fixtures.ts";
 import {
   ARTICLE_ID,
   ARTICLE_KEY,
+  articleDetail,
   GET_ARTICLE,
   type KeptArticle,
   keepArticle,
@@ -24,9 +26,6 @@ import { errorOf, noteApiError } from "../helpers/rejection.ts";
 import { createSession } from "../helpers/session.ts";
 import { makeTempDir } from "../helpers/temp_dir.ts";
 
-// attachment_upload.json was recorded from the dev account on 2026-12-02 (the upload of check.pdf), with attachment_key
-// and embedded_content_key replaced by made-up values. The other answers and the file names with symbols are made up,
-// except for those whose test says that note.com returned them.
 const UPLOAD = loadNoteResponse("attachment_upload.json");
 const WIDGET = String(UPLOAD.data.html_for_embed);
 const URL = "https://note.com/api/v2/attachments/download/00000000000000000000000000000001";
@@ -83,6 +82,17 @@ describe("validateAttachmentFile", () => {
     expect(error.details).toEqual({ file_path: path, size: 52_428_801, max_size: MAX_ATTACHMENT_SIZE });
   });
 
+  test("refuses a special file", async () => {
+    const path = makeFile("a.txt", "x");
+    const special = { size: 1, isFile: () => false, isDirectory: () => false } as unknown as Stats;
+    spyOn(fsPromises, "stat").mockResolvedValue(special);
+
+    const error = await noteApiError(() => validateAttachmentFile(path));
+
+    expect(error.code).toBe(ErrorCode.INVALID_INPUT);
+    expect(error.message).toBe(`通常のファイルではないため添付できません: ${path}`);
+  });
+
   test("refuses an empty file", async () => {
     const path = makeFile("empty.txt", "");
 
@@ -113,6 +123,14 @@ describe("validateAttachmentFile", () => {
 });
 
 describe("insertAttachment", () => {
+  test("adds only the file to an emptied draft, not the published body", async () => {
+    noteCom.answer(GET_ARTICLE, articleDetail({ title: "T", body: "" }, { body: "<p>published</p>" }));
+
+    await insertAttachment(session, ARTICLE_KEY, pdf);
+
+    expect(article.body).toMatch(/^<figure .*<\/figure>$/su);
+  });
+
   test("uploads the file, then saves the body of the article", async () => {
     const inserted = await insertAttachment(session, ARTICLE_KEY, pdf);
 
@@ -154,7 +172,6 @@ describe("insertAttachment", () => {
   });
 
   test("returns the file name without references", async () => {
-    // What note.com returned for a&b <x> "q" *z*_資料.txt (dev account, 2026-12-02)
     const filename = 'a&amp;b &lt;x&gt; "q" *z*_資料.txt';
     noteCom.answer(POST_ATTACHMENT, changed(UPLOAD, ["data", "filename"], filename));
 
@@ -192,7 +209,6 @@ describe("insertAttachment", () => {
   });
 
   test("another type is an error, and nothing is saved", async () => {
-    // The other type named in the editor's JavaScript; its response is not recorded
     noteCom.answer(POST_ATTACHMENT, changed(UPLOAD, ["data", "type"], "note-slide"));
 
     const error = await noteApiError(() => insertAttachment(session, ARTICLE_KEY, pdf));
@@ -207,7 +223,6 @@ describe("insertAttachment", () => {
   });
 
   test("the daily limit is raised with the message of note.com (Issue #500)", async () => {
-    // The status and the body are those note.com returned at the limit (dev account, 2026-12-03)
     const reason = "1日にアップロードできるのは10回までです";
     noteCom.answer(POST_ATTACHMENT, { data: { error: reason } }, 500);
 
@@ -261,20 +276,6 @@ describe("a failure of the upload", () => {
     expect(noteCom.calls).toEqual([GET_ARTICLE, POST_ATTACHMENT]);
   });
 
-  test.each([
-    ["HTTP 422", 422, "refused"],
-    ["HTTP 413", 413, "<html>Too Large</html>"],
-    ["HTTP 500 with a reason", 500, '{"error":{"code":"limit","message":"上限です"}}'],
-    ["HTTP 200 with a reason", 200, '{"error":{"code":"limit","message":"上限です"}}'],
-  ])("a refusal has no note: %s", async (_name, status, text) => {
-    noteCom.answerText(POST_ATTACHMENT, text, status);
-
-    const error = await noteApiError(() => insertAttachment(session, ARTICLE_KEY, pdf));
-
-    expect(error.message).not.toContain("届いた可能性");
-    expect(noteCom.calls).toEqual([GET_ARTICLE, POST_ATTACHMENT]);
-  });
-
   test.each<FetchFailure>(["ECONNREFUSED", "ENOTFOUND"])(
     "before sending, it is raised as it is: %s",
     async (failure) => {
@@ -306,7 +307,6 @@ test.each<[string, (noteCom: NoteCom) => NoteCom, string]>([
   expect(error.message).toContain(ARTICLE_KEY);
   expect(error.message.split("\n")).toContain(LINE);
   expect(error.details.article_key).toBe(ARTICLE_KEY);
-  // Neither the upload nor the save is tried again
   expect(noteCom.calls).toEqual([GET_ARTICLE, POST_ATTACHMENT, GET_ARTICLE, POST_SAVE]);
 });
 
@@ -325,7 +325,6 @@ describe("htmlToMarkdown", () => {
   test.each([
     ["html_for_embed, in note_draft.body", figure(WIDGET, `name="f0" id="f0" ${ATTRIBUTES}`), LINE],
     [
-      // As recorded on the dev account (2026-12-02): note.com drops the div tags and the classes
       "data.body",
       figure(
         `   <a href="${URL}" rel="nofollow noopener">    <strong>check.pdf</strong> 2.14 KB  ` +

@@ -1,6 +1,7 @@
 import "../isolation.ts";
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdirSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, type Stats, truncateSync, writeFileSync } from "node:fs";
+import * as fsPromises from "node:fs/promises";
 import { join } from "node:path";
 import {
   imageFigure,
@@ -11,13 +12,13 @@ import {
   validateImageFile,
 } from "../../src/api/images.ts";
 import { ErrorCode } from "../../src/errors.ts";
-import { ImageType } from "../../src/models.ts";
 import { markdownToHtml } from "../../src/utils/markdown_to_html.ts";
 import { denyFile } from "../helpers/denied_file.ts";
 import { itemOf, loadNoteResponse } from "../helpers/fixtures.ts";
 import {
   ARTICLE_ID,
   ARTICLE_KEY,
+  articleDetail,
   GET_ARTICLE,
   IMAGE_URL,
   keepArticle,
@@ -115,17 +116,40 @@ describe("validateImageFile", () => {
 });
 
 describe.each(UPLOADS)("before any request: %s", (_name, upload) => {
-  test.each(["directory", "denied", "denied content"])("an unreadable file fails: %s (Issue #308)", async (kind) => {
+  test("a directory fails", async () => {
     const path = join(directory, "a.png");
-    if (kind === "directory") mkdirSync(path);
-    else denyFile(makeFile("a.png"), { onlyReading: kind === "denied content" });
-    // The insertion reads the article before the content of the file
+    mkdirSync(path);
+
+    const error = await noteApiError(() => upload(path));
+
+    expect(error.code).toBe(ErrorCode.INVALID_INPUT);
+    expect(error.message).toBe(`Path is a directory, not a file: ${path}`);
+    expect(noteCom.calls).toEqual([]);
+  });
+
+  test("a special file fails without being read", async () => {
+    const path = makeFile("a.png");
+    const special = { size: 0, isFile: () => false, isDirectory: () => false } as unknown as Stats;
+    spyOn(fsPromises, "stat").mockResolvedValue(special);
+    const read = spyOn(fsPromises, "readFile");
+
+    const error = await noteApiError(() => upload(path));
+
+    expect(error.code).toBe(ErrorCode.INVALID_INPUT);
+    expect(error.message).toBe(`Not a regular file: ${path}`);
+    expect(read).not.toHaveBeenCalled();
+    expect(noteCom.calls).toEqual([]);
+  });
+
+  test.each(["denied", "denied content"])("an unreadable file fails: %s (Issue #308)", async (kind) => {
+    const path = join(directory, "a.png");
+    denyFile(makeFile("a.png"), { onlyReading: kind === "denied content" });
     keepArticle(noteCom);
 
     const error = await noteApiError(() => upload(path));
 
     expect(error.code).toBe(ErrorCode.INVALID_INPUT);
-    expect(error.message).toMatch(/^ファイルを読めません: .*a\.png（(PermissionError|IsADirectoryError): .+）$/u);
+    expect(error.message).toMatch(/^ファイルを読めません: .*a\.png（PermissionError: .+）$/u);
     expect(noteCom.calls.filter((call) => call !== GET_ARTICLE)).toEqual([]);
   });
 
@@ -158,15 +182,8 @@ describe("the eyecatch", () => {
     noteCom.answer(POST_EYECATCH, { data: { key: "img_123456", url: EYECATCH_URL } });
     const path = makeFile(name);
 
-    const image = await uploadEyecatchImage(session, path, "12345");
+    expect(await uploadEyecatchImage(session, path, "12345")).toBe(EYECATCH_URL);
 
-    expect(image).toMatchObject({
-      key: "img_123456",
-      url: EYECATCH_URL,
-      originalPath: path,
-      sizeBytes: CONTENT.length,
-      imageType: ImageType.EYECATCH,
-    });
     expect(noteCom.calls).toEqual([POST_EYECATCH]);
     const form = await noteCom.requestOf(POST_EYECATCH).formData();
     expect([...form.keys()]).toEqual(["note_id", "file"]);
@@ -184,12 +201,10 @@ describe("the eyecatch", () => {
     expect((await noteCom.requestOf(POST_EYECATCH).formData()).get("note_id")).toBe(ARTICLE_ID);
   });
 
-  test("the key is null if note.com returns none, as it does", async () => {
+  test("needs no key in the answer, and note.com returns none", async () => {
     noteCom.answer(POST_EYECATCH, { data: { url: EYECATCH_URL } });
 
-    const image = await uploadEyecatchImage(session, makeFile("a.png"), "12345");
-
-    expect(image).toMatchObject({ key: null, url: EYECATCH_URL });
+    expect(await uploadEyecatchImage(session, makeFile("a.png"), "12345")).toBe(EYECATCH_URL);
   });
 
   test.each([
@@ -227,15 +242,8 @@ describe("a body image", () => {
     keepArticle(noteCom);
     const path = makeFile(name);
 
-    const image = await uploadBodyImage(session, path);
+    expect(await uploadBodyImage(session, path)).toBe(IMAGE_URL);
 
-    expect(image).toMatchObject({
-      key: "img_789012",
-      url: IMAGE_URL,
-      originalPath: path,
-      sizeBytes: CONTENT.length,
-      imageType: ImageType.BODY,
-    });
     expect(noteCom.calls).toEqual([POST_PRESIGNED, POST_S3]);
     expect([...(await noteCom.requestOf(POST_PRESIGNED).formData())]).toEqual([["filename", name]]);
     await expectFile(await noteCom.requestOf(POST_S3).formData(), name, contentType);
@@ -339,6 +347,15 @@ describe("insertImageViaApi", () => {
     expect(article.body).toContain("<figcaption>Test caption</figcaption>");
   });
 
+  test("adds only the image to an emptied draft, not the published body", async () => {
+    keepArticle(noteCom);
+    noteCom.answer(GET_ARTICLE, articleDetail({ title: "T", body: "" }, { body: "<p>published</p>" }));
+
+    await insertImageViaApi(session, ARTICLE_KEY, makeFile("a.png"));
+
+    expect(String(itemOf(noteCom.requestOf(POST_SAVE).json(), "body"))).toMatch(/^<figure .*<\/figure>$/su);
+  });
+
   test("keeps the draft edits of a published article (Issue #318)", async () => {
     const recorded = loadNoteResponse("note_detail_published_draft_edits.json");
     const key = String(recorded.data.key);
@@ -415,9 +432,7 @@ describe("insertImageViaApi", () => {
     expect(error.message).toContain("画像はアップロード済みです");
     expect(error.message).toContain("保存できていない可能性");
     expect(error.message).toContain(`note_get_article(article_id='${ARTICLE_KEY}')`);
-    // Neither the upload nor the save is tried again
     expect(noteCom.calls).toEqual([GET_ARTICLE, POST_PRESIGNED, POST_S3, GET_ARTICLE, POST_SAVE]);
-    // The last line, saved as Markdown, is the same image with its caption
     const saved = markdownToHtml(error.message.split("\n").at(-1) ?? "");
     expect(saved).toContain(`src="${IMAGE_URL}"`);
     expect(saved).toContain("<figcaption>図 &lt;1&gt;</figcaption>");

@@ -32,7 +32,6 @@ describe("the token of a preview", () => {
   test.each(["12345678", "", "n123/../../x", "n123?a=1"])(
     "is not asked for with a wrong key, which would go into the URL: %p",
     async (key) => {
-      // Issue #474
       expect((await noteApiError(() => getPreviewAccessToken(SESSION, key))).code).toBe(ErrorCode.INVALID_INPUT);
 
       expect(noteCom.requests).toEqual([]);
@@ -86,7 +85,6 @@ describe("the HTML of a preview", () => {
   });
 
   test("is asked for with the time limit and the user agent of the API", async () => {
-    // Issue #474
     answerPage(200);
     const fetched = spyOn(globalThis, "fetch");
 

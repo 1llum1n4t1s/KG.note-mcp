@@ -41,7 +41,6 @@ export function addAccountTools(server: ToolServer, sessions: SessionManager): v
     },
     async ({ timeout }, { signal }) => {
       const session = await loginWithBrowser({ timeout, signal });
-      // Nothing may be awaited in between: a logout could then come before the save
       await sessions.save(session);
       return `ログインに成功しました。ユーザー名: ${session.username}`;
     },
@@ -81,7 +80,6 @@ export function addAccountTools(server: ToolServer, sessions: SessionManager): v
     },
     async () => {
       const browser = BrowserManager.getInstance();
-      // The login would save its session right after the logout
       browser.requireNoLogin();
       await sessions.clear();
       try {

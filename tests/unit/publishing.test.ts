@@ -67,6 +67,14 @@ describe("publishArticle", () => {
     expect(article).toMatchObject({ id: ARTICLE_ID, key: ARTICLE_KEY });
   });
 
+  test("publishes a body that the draft edits emptied", async () => {
+    const noteCom = existing(articleDetail({ title: "Emptied", body: "" }, { body: "<p>Published</p>" }));
+
+    await publish();
+
+    expect(publishedPayload(noteCom)).toMatchObject({ free_body: "", body_length: 0 });
+  });
+
   test("sends the tags with the draft edits (Issue #252)", async () => {
     const noteCom = existing(articleDetail({ title: "With Tags", body: "<p>Content</p>" }, { body: "" }));
 

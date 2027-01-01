@@ -58,7 +58,6 @@ function withStructuredText(result: CallToolResult): CallToolResult {
 /** Logs the failure of a tool and returns the text for the client. */
 function reportedFailure(name: string, error: unknown): string {
   const failed = `Error calling tool '${name}'`;
-  // The message of a ToolError is not logged: it may quote a response
   if (error instanceof ToolError) {
     logger.error(failed);
     return error.message;
@@ -133,7 +132,6 @@ export class ToolServer extends McpServer {
     try {
       return withStructuredText(await tool.run(args.data, extra));
     } catch (error) {
-      // Nobody gets the result of a cancelled call, and its end is no failure to log
       if (extra.signal.aborted && error === extra.signal.reason) return errorResult("Cancelled");
       return errorResult(reportedFailure(name, error));
     }

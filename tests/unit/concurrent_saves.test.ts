@@ -25,9 +25,6 @@ import { noteApiError } from "../helpers/rejection.ts";
 import { createSession } from "../helpers/session.ts";
 import { makeTempDir } from "../helpers/temp_dir.ts";
 
-// draft_save and the publish request replace the whole body, so two of them that read the article before either saves
-// would lose one of the changes.
-
 const session = createSession();
 const NEW = { title: "新しい題", body: "新しい本文" };
 const IMAGE = "<img ";

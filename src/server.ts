@@ -19,7 +19,6 @@ export function exitCloseSteps(): CloseStep[] {
   return [
     ["Closing the login Chrome", closeLoginChrome],
     ["Closing the browser", () => BrowserManager.getInstance().close()],
-    // Not limited to the investigator mode: this does nothing without an active session
     ["Closing the capture session", () => captureSessions.close()],
   ];
 }
@@ -43,7 +42,6 @@ export function createServer(): ToolServer {
   addDraftFromFileTool(server, sessions);
   addDeletionTools(server, sessions);
   if (process.env.INVESTIGATOR_MODE === "1") {
-    // Checked here and not in each tool: all of them, and the capture, then use the file session (Issue #405)
     requireFileSession();
     registerInvestigatorTools(server);
   }

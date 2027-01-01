@@ -22,13 +22,14 @@ const ATTACHMENT_TYPE = "attachment";
 /**
  * Checks a file before it is uploaded. Its extension is not checked: no limit of note.com on it is recorded.
  *
- * @throws NoteAPIError INVALID_INPUT if there is no such file, or it is unreadable, empty or too large
+ * @throws NoteAPIError INVALID_INPUT if there is no such file, or it is unreadable, not a regular file, empty or too large
  */
 export async function validateAttachmentFile(filePath: string): Promise<void> {
   const invalid = (message: string, details: Readonly<Record<string, unknown>> = {}): NoteAPIError =>
     new NoteAPIError({ code: ErrorCode.INVALID_INPUT, message, details: { file_path: filePath, ...details } });
   const status = isMissing(filePath) ? null : await reportingUnreadable(filePath, () => stat(filePath));
   if (status === null || status.isDirectory()) throw invalid(`ファイルが見つかりません: ${filePath}`);
+  if (!status.isFile()) throw invalid(`通常のファイルではないため添付できません: ${filePath}`);
   const { size } = status;
   if (size === 0) throw invalid(`空のファイルは添付できません: ${filePath}`);
   if (size > MAX_ATTACHMENT_SIZE) {
@@ -61,7 +62,6 @@ async function upload(session: Session, articleKey: string, filePath: string): P
     });
     uploaded = parseResponse(attachmentUploadResponse, response, OP_UPLOAD).data;
   } catch (error) {
-    // note.com refuses at the daily limit with HTTP 500 and its own message
     throw mayHaveTakenEffect(error) ? unknownUploadError(error, articleKey) : error;
   }
   const { type } = uploaded;

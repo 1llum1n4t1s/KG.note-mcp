@@ -15,11 +15,13 @@ const STATUS_LABELS: Readonly<Record<ArticleStatus, string>> = {
   [ArticleStatus.DELETED]: ArticleStatus.DELETED,
 };
 
+const STATUS_FILTERS = [...Object.values(ArticleStatus), "all"].join("/");
+
 function statusFilter(name: string | null): ArticleStatus | undefined {
   if (name === null || name === "all") return undefined;
   const status = Object.values(ArticleStatus).find((known) => known === name);
   if (status !== undefined) return status;
-  throw new ToolError(`無効なステータスです: ${name}。draft/published/allのいずれかを指定してください。`);
+  throw new ToolError(`無効なステータスです: ${name}。${STATUS_FILTERS}のいずれかを指定してください。`);
 }
 
 /** Adds the tool that lists the user's articles. */
@@ -34,7 +36,7 @@ export function addListingTool(server: ToolServer, sessions: SessionManager): vo
 公開済みの記事に note_update_article で保存した未公開の変更があるときは、
 その変更のタイトルを表示します。`,
       inputSchema: {
-        status: optionalText().describe("フィルタするステータス（draft/published/all）"),
+        status: optionalText().describe(`フィルタするステータス（${STATUS_FILTERS}）`),
         page: integer(1).describe("ページ番号（1から開始）"),
         limit: integer(10).describe("1ページあたりの記事数（最大10）"),
       },

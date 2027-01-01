@@ -51,12 +51,11 @@ async function uploadImages(
       continue;
     }
     try {
-      const { url } = await uploadBodyImage(session, absolutePath);
+      const url = await uploadBodyImage(session, absolutePath);
       updated = replaceLocalImagePath(updated, markdownPath, url);
       uploaded++;
     } catch (error) {
       if (!(error instanceof NoteAPIError)) {
-        // Not specific to this image, such as a timeout
         throw leftDraftError(error, draft, `本文の画像（${markdownPath}）のアップロード`, "not saved");
       }
       failures.push(`${markdownPath}: ${error.userMessage}`);
@@ -83,7 +82,6 @@ async function uploadEyecatch(session: Session, draft: Article, path: string): P
     return null;
   } catch (error) {
     if (error instanceof NoteAPIError) {
-      // A file that is not accepted is found before anything is sent
       const maySet = error.code !== ErrorCode.INVALID_INPUT && mayHaveTakenEffect(error);
       return `${basename(path)}: ${error.userMessage}${maySet ? "（設定された可能性があります）" : ""}`;
     }
@@ -93,7 +91,6 @@ async function uploadEyecatch(session: Session, draft: Article, path: string): P
 
 async function createFromFile(session: Session, filePath: string, uploadsImages: boolean): Promise<string> {
   const parsed = readMarkdownFile(filePath);
-  // Without the tags of the front matter, which note_publish_article sets from the same file (Issue #324)
   const draft = await createDraft(session, { title: parsed.title, body: parsed.body });
   const lines = [
     "✅ 下書きを作成しました",

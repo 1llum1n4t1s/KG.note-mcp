@@ -192,7 +192,6 @@ describe.each([
     "uploading an image to S3",
     POST_S3,
     () => uploadBodyImage(session, image),
-    // S3 tells the result by the status alone
     Object.fromEntries(
       Object.entries(USUAL).map(([name, verdict]) => [name, /^(?:2xx|result)/.test(name) ? "done" : verdict]),
     ),

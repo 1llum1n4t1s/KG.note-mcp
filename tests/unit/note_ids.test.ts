@@ -29,7 +29,7 @@ describe("requireArticleKey", () => {
     expect(error.code).toBe(ErrorCode.INVALID_INPUT);
     expect(error.message).toBe(
       `Numeric article ID '${ID}' is not supported. Please use the article key format (e.g., 'n1234567890ab'). ` +
-        "You can get the article key from create_draft() or list_articles().",
+        "You can get the article key from note_create_draft or note_list_articles.",
     );
     expect(error.details).toEqual({ article_id: ID });
   });

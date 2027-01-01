@@ -11,7 +11,6 @@ function sent(data: Record<string, string>, files: Record<string, UploadFile>): 
 const utf8 = (text: string): string => Buffer.from(text).toString("latin1");
 
 describe("multipartBody", () => {
-  // What httpx2 sent for the same fields and files
   test("writes the fields and then the files, byte for byte as note.com got them before", () => {
     const binary = { name: "写真.png", content: new Uint8Array([0, 13, 10, 255]), contentType: "image/png" };
     const script = { name: "a.js", content: new Uint8Array([49]), contentType: "text/javascript" };

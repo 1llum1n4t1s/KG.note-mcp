@@ -1,20 +1,6 @@
 import "../isolation.ts";
 import { describe, expect, test } from "bun:test";
-import {
-  CONNPASS_PATTERN,
-  findEmbedFigures,
-  GIST_PATTERN,
-  GITHUB_REPO_PATTERN,
-  GOOGLE_SLIDES_PATTERN,
-  generateEmbedHtml,
-  MONEY_PATTERN,
-  NOTE_PATTERN,
-  QIITA_PATTERN,
-  SPEAKERDECK_PATTERN,
-  TWITTER_PATTERN,
-  YOUTUBE_PATTERN,
-  ZENN_PATTERN,
-} from "../../src/api/embed_urls.ts";
+import { findEmbedFigures, generateEmbedHtml, hasDedicatedPattern } from "../../src/api/embed_urls.ts";
 import { withoutIdsAndKeys } from "../helpers/html.ts";
 
 const SLIDES = "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960";
@@ -88,57 +74,13 @@ describe("Generate Embed Html", () => {
     }).toThrow("Unsupported embed URL");
   });
 
-  test("embed key parameter", () => {
-    const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    const serverKey = "emb0076d44f4f7f";
-    const html = generateEmbedHtml(url, null, serverKey);
+  test.each([
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", null, "emb0076d44f4f7f", "youtube"],
+    ["https://twitter.com/user/status/1234567890", "twitter", "emb1234567890abc", "twitter"],
+  ])("embed key and service parameters: %s", (url, given, serverKey, service) => {
+    const html = generateEmbedHtml(url, given, serverKey);
     expect(html).toContain(`embedded-content-key="${serverKey}"`);
-    expect(html).toContain('embedded-service="youtube"');
-  });
-
-  test("embed key with service parameter", () => {
-    const url = "https://twitter.com/user/status/1234567890";
-    const serverKey = "emb1234567890abc";
-    const html = generateEmbedHtml(url, "twitter", serverKey);
-    expect(html).toContain(`embedded-content-key="${serverKey}"`);
-    expect(html).toContain('embedded-service="twitter"');
-  });
-});
-
-describe("Embed Patterns", () => {
-  test("youtube pattern exports", () => {
-    expect(YOUTUBE_PATTERN.test("https://www.youtube.com/watch?v=abc123")).toBe(true);
-    expect(YOUTUBE_PATTERN.test("https://youtu.be/abc123")).toBe(true);
-    expect(YOUTUBE_PATTERN.test("https://youtube.com/channel/abc")).toBe(false);
-  });
-
-  test("twitter pattern exports", () => {
-    expect(TWITTER_PATTERN.test("https://twitter.com/user/status/123")).toBe(true);
-    expect(TWITTER_PATTERN.test("https://x.com/user/status/123")).toBe(true);
-    expect(TWITTER_PATTERN.test("https://twitter.com/user")).toBe(false);
-  });
-
-  test("note pattern exports", () => {
-    expect(NOTE_PATTERN.test("https://note.com/user/n/nabc123")).toBe(true);
-    expect(NOTE_PATTERN.test("https://note.com/user")).toBe(false);
-  });
-
-  test("gist pattern exports", () => {
-    expect(GIST_PATTERN.test("https://gist.github.com/defunkt/2059")).toBe(true);
-    expect(GIST_PATTERN.test("https://gist.github.com/user-name/abc123def")).toBe(true);
-    expect(GIST_PATTERN.test("https://github.com/user/repo")).toBe(false);
-    expect(GIST_PATTERN.test("https://gist.github.com/")).toBe(false);
-  });
-
-  test("gist pattern trailing slash", () => {
-    expect(GIST_PATTERN.test("https://gist.github.com/defunkt/2059/")).toBe(true);
-    expect(GIST_PATTERN.test("https://gist.github.com/user-name/abc123def/")).toBe(true);
-  });
-
-  test("gist pattern file fragment", () => {
-    expect(GIST_PATTERN.test("https://gist.github.com/defunkt/2059#file-example-py")).toBe(true);
-    expect(GIST_PATTERN.test("https://gist.github.com/user/abc123#file-test-js")).toBe(true);
-    expect(GIST_PATTERN.test("https://gist.github.com/user/abc123/#file-test-js")).toBe(true);
+    expect(html).toContain(`embedded-service="${service}"`);
   });
 });
 
@@ -174,272 +116,135 @@ describe("Embed Figure Pattern", () => {
   });
 });
 
-describe("Zenn Pattern", () => {
-  test("zenn article url", () => {
-    expect(ZENN_PATTERN.test("https://zenn.dev/zenn/articles/markdown-guide")).toBe(true);
-    expect(ZENN_PATTERN.test("https://zenn.dev/user_name/articles/abc123def")).toBe(true);
-    expect(ZENN_PATTERN.test("http://zenn.dev/user/articles/article123")).toBe(true);
-  });
-
-  test("zenn pattern rejects invalid urls", () => {
-    expect(ZENN_PATTERN.test("https://example.com/user/articles/abc")).toBe(false);
-    expect(ZENN_PATTERN.test("https://zenn.dev/user")).toBe(false);
-    expect(ZENN_PATTERN.test("https://zenn.dev/user/books/abc")).toBe(false);
-    expect(ZENN_PATTERN.test("https://zenn.dev/user/scraps/abc")).toBe(false);
-    expect(ZENN_PATTERN.test("https://zenn.dev/user/articles/")).toBe(false);
-    expect(ZENN_PATTERN.test("https://zenn.dev/user/articles")).toBe(false);
-  });
-});
-
-describe("Zenn Pattern Edge Cases", () => {
-  test("zenn pattern rejects trailing slash", () => {
-    expect(ZENN_PATTERN.test("https://zenn.dev/user/articles/abc123/")).toBe(false);
-    expect(ZENN_PATTERN.test("https://zenn.dev/zenn/articles/markdown-guide/")).toBe(false);
-  });
-
-  test("zenn pattern rejects query parameters", () => {
-    expect(ZENN_PATTERN.test("https://zenn.dev/user/articles/abc123?ref=twitter")).toBe(false);
-    expect(ZENN_PATTERN.test("https://zenn.dev/zenn/articles/markdown-guide?utm_source=share")).toBe(false);
-  });
-});
-
-describe("Money Pattern", () => {
-  test("money companies url", () => {
-    expect(MONEY_PATTERN.test("https://money.note.com/companies/5243")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/companies/7203")).toBe(true);
-    expect(MONEY_PATTERN.test("http://money.note.com/companies/5243")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/companies/5243/")).toBe(true);
-  });
-
-  test("money us companies url", () => {
-    expect(MONEY_PATTERN.test("https://money.note.com/us-companies/GOOG")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/us-companies/AAPL")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/us-companies/MSFT")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/us-companies/GOOG/")).toBe(true);
-  });
-
-  test("money indices url", () => {
-    expect(MONEY_PATTERN.test("https://money.note.com/indices/NKY")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/indices/TOPX")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/indices/SPX")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/indices/NKY/")).toBe(true);
-  });
-
-  test("money investments url", () => {
-    expect(MONEY_PATTERN.test("https://money.note.com/investments/0331418A")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/investments/abc123")).toBe(true);
-    expect(MONEY_PATTERN.test("https://money.note.com/investments/0331418A/")).toBe(true);
-  });
-
-  test("money pattern rejects invalid urls", () => {
-    expect(MONEY_PATTERN.test("https://note.com/companies/5243")).toBe(false);
-    expect(MONEY_PATTERN.test("https://money.note.com/invalid/5243")).toBe(false);
-    expect(MONEY_PATTERN.test("https://money.note.com/companies/")).toBe(false);
-    expect(MONEY_PATTERN.test("https://example.com/companies/5243")).toBe(false);
-  });
-});
-
-describe("Git Hub Repo Pattern", () => {
-  test("github repo url", () => {
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/anthropics/claude-code")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/python/cpython")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("http://github.com/user/repo")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/user-name/repo.name")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/user_name/repo_name")).toBe(true);
-  });
-
-  test("github repo trailing slash", () => {
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/python/cpython/")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/anthropics/claude-code/")).toBe(true);
-  });
-
-  test("github repo pattern rejects invalid urls", () => {
-    expect(GITHUB_REPO_PATTERN.test("https://example.com/user/repo")).toBe(false);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/user")).toBe(false);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/user/")).toBe(false);
-    expect(GITHUB_REPO_PATTERN.test("https://gist.github.com/user/abc123")).toBe(false);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/user/repo/issues")).toBe(false);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/user/repo/pull/123")).toBe(false);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/user/repo/blob/main/file.py")).toBe(false);
-  });
-
-  test("github repo pattern accepts www", () => {
-    expect(GITHUB_REPO_PATTERN.test("https://www.github.com/user/repo")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("http://www.github.com/user/repo")).toBe(true);
-  });
-
-  test("github repo pattern with uppercase", () => {
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/Anthropic/Claude")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/Microsoft/TypeScript")).toBe(true);
-    expect(GITHUB_REPO_PATTERN.test("https://github.com/OWNER/REPO")).toBe(true);
-  });
-});
-
-describe("Google Slides Pattern", () => {
-  test("google slides edit url", () => {
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit",
-      ),
-    ).toBe(true);
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "http://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit",
-      ),
-    ).toBe(true);
-  });
-
-  test("google slides edit url with fragment", () => {
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit#slide=id.p",
-      ),
-    ).toBe(true);
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit#slide=id.g12345",
-      ),
-    ).toBe(true);
-  });
-
-  test("google slides pub url", () => {
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/pub",
-      ),
-    ).toBe(true);
-  });
-
-  test("google slides view url", () => {
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/view",
-      ),
-    ).toBe(true);
-  });
-
-  test("google slides embed url", () => {
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/embed",
-      ),
-    ).toBe(true);
-  });
-
-  test("google slides url with query params", () => {
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit?usp=sharing",
-      ),
-    ).toBe(true);
-    expect(
-      GOOGLE_SLIDES_PATTERN.test(
-        "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/pub?start=true&loop=true",
-      ),
-    ).toBe(true);
-  });
-
-  test("google slides base url", () => {
-    expect(
-      GOOGLE_SLIDES_PATTERN.test("https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960"),
-    ).toBe(true);
-  });
-
-  test("google slides pattern rejects invalid urls", () => {
-    expect(GOOGLE_SLIDES_PATTERN.test("https://example.com/presentation/d/1W543BSd/edit")).toBe(false);
-    expect(GOOGLE_SLIDES_PATTERN.test("https://docs.google.com/document/d/1W543BSd/edit")).toBe(false);
-    expect(GOOGLE_SLIDES_PATTERN.test("https://docs.google.com/spreadsheets/d/1W543BSd/edit")).toBe(false);
-    expect(GOOGLE_SLIDES_PATTERN.test("https://docs.google.com/presentation/d/")).toBe(false);
-    expect(GOOGLE_SLIDES_PATTERN.test("https://docs.google.com/presentation/")).toBe(false);
-  });
-});
-
-describe("Speaker Deck Pattern", () => {
-  test("speakerdeck url", () => {
-    expect(
-      SPEAKERDECK_PATTERN.test("https://speakerdeck.com/tomohisa/introducing-decider-pattern-with-event-sourcing"),
-    ).toBe(true);
-    expect(SPEAKERDECK_PATTERN.test("https://speakerdeck.com/user/slide-name")).toBe(true);
-    expect(SPEAKERDECK_PATTERN.test("http://speakerdeck.com/user/presentation")).toBe(true);
-    expect(SPEAKERDECK_PATTERN.test("https://speakerdeck.com/user-name/slide-with-dashes")).toBe(true);
-  });
-
-  test("speakerdeck url with trailing slash", () => {
-    expect(SPEAKERDECK_PATTERN.test("https://speakerdeck.com/user/slide/")).toBe(false);
-  });
-
-  test("speakerdeck pattern rejects invalid urls", () => {
-    expect(SPEAKERDECK_PATTERN.test("https://example.com/user/slide")).toBe(false);
-    expect(SPEAKERDECK_PATTERN.test("https://speakerdeck.com/user")).toBe(false);
-    expect(SPEAKERDECK_PATTERN.test("https://speakerdeck.com/")).toBe(false);
-    expect(SPEAKERDECK_PATTERN.test("https://speakerdeck.com")).toBe(false);
-    expect(SPEAKERDECK_PATTERN.test("https://speakerdeck.com/user/slide/extra")).toBe(false);
-  });
-});
-
-describe("Qiita Pattern", () => {
-  test("qiita article url", () => {
-    expect(QIITA_PATTERN.test("https://qiita.com/driller/items/31c1ff4d0bf5813f624f")).toBe(true);
-    expect(QIITA_PATTERN.test("https://qiita.com/user_name/items/abc123def456")).toBe(true);
-    expect(QIITA_PATTERN.test("http://qiita.com/user/items/item123")).toBe(true);
-  });
-
-  test("qiita pattern rejects invalid urls", () => {
-    expect(QIITA_PATTERN.test("https://example.com/user/items/abc")).toBe(false);
-    expect(QIITA_PATTERN.test("https://www.qiita.com/user/items/abc123")).toBe(false);
-    expect(QIITA_PATTERN.test("https://qiita.com/user")).toBe(false);
-    expect(QIITA_PATTERN.test("https://qiita.com/user/articles/abc")).toBe(false);
-    expect(QIITA_PATTERN.test("https://qiita.com/user/posts/abc")).toBe(false);
-    expect(QIITA_PATTERN.test("https://qiita.com/user/items/")).toBe(false);
-    expect(QIITA_PATTERN.test("https://qiita.com/user/items")).toBe(false);
-  });
-});
-
-describe("Qiita Pattern Edge Cases", () => {
-  test("qiita pattern rejects trailing slash", () => {
-    expect(QIITA_PATTERN.test("https://qiita.com/user/items/abc123/")).toBe(false);
-    expect(QIITA_PATTERN.test("https://qiita.com/driller/items/31c1ff4d0bf5813f624f/")).toBe(false);
-  });
-
-  test("qiita pattern rejects query parameters", () => {
-    expect(QIITA_PATTERN.test("https://qiita.com/user/items/abc123?ref=twitter")).toBe(false);
-    expect(QIITA_PATTERN.test("https://qiita.com/driller/items/31c1ff4d0bf5813f624f?utm_source=share")).toBe(false);
-  });
-});
-
-describe("Connpass Pattern", () => {
-  test("connpass event url", () => {
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982/")).toBe(true);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982")).toBe(true);
-    expect(CONNPASS_PATTERN.test("https://pycon-jp.connpass.com/event/123456/")).toBe(true);
-    expect(CONNPASS_PATTERN.test("http://example-group.connpass.com/event/12345/")).toBe(true);
-  });
-
-  test("connpass pattern rejects invalid urls", () => {
-    expect(CONNPASS_PATTERN.test("https://example.com/event/123/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://connpass.com/event/123/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://www.connpass.com/event/123/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/user/123/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event")).toBe(false);
-  });
-});
-
-describe("Connpass Pattern Edge Cases", () => {
-  test("connpass pattern accepts trailing slash", () => {
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982/")).toBe(true);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982")).toBe(true);
-  });
-
-  test("connpass pattern rejects query parameters", () => {
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982/?ref=series")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982?utm_source=share")).toBe(false);
-  });
-
-  test("connpass pattern rejects non event paths", () => {
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/user/drillan/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982/participation/")).toBe(false);
-    expect(CONNPASS_PATTERN.test("https://fin-py.connpass.com/event/381982/waitlist/")).toBe(false);
+describe("Has Dedicated Pattern", () => {
+  test.each([
+    ["https://www.youtube.com/watch?v=abc123", true],
+    ["https://youtu.be/abc123", true],
+    ["https://twitter.com/user/status/123", true],
+    ["https://x.com/user/status/123", true],
+    ["https://note.com/user/n/nabc123", true],
+    ["https://gist.github.com/defunkt/2059", true],
+    ["https://gist.github.com/user-name/abc123def", true],
+    ["https://github.com/user/repo", true],
+    ["https://gist.github.com/defunkt/2059/", true],
+    ["https://gist.github.com/user-name/abc123def/", true],
+    ["https://gist.github.com/defunkt/2059#file-example-py", true],
+    ["https://gist.github.com/user/abc123#file-test-js", true],
+    ["https://gist.github.com/user/abc123/#file-test-js", true],
+    ["https://zenn.dev/zenn/articles/markdown-guide", true],
+    ["https://zenn.dev/user_name/articles/abc123def", true],
+    ["http://zenn.dev/user/articles/article123", true],
+    ["https://money.note.com/companies/5243", true],
+    ["https://money.note.com/companies/7203", true],
+    ["http://money.note.com/companies/5243", true],
+    ["https://money.note.com/companies/5243/", true],
+    ["https://money.note.com/us-companies/GOOG", true],
+    ["https://money.note.com/us-companies/AAPL", true],
+    ["https://money.note.com/us-companies/MSFT", true],
+    ["https://money.note.com/us-companies/GOOG/", true],
+    ["https://money.note.com/indices/NKY", true],
+    ["https://money.note.com/indices/TOPX", true],
+    ["https://money.note.com/indices/SPX", true],
+    ["https://money.note.com/indices/NKY/", true],
+    ["https://money.note.com/investments/0331418A", true],
+    ["https://money.note.com/investments/abc123", true],
+    ["https://money.note.com/investments/0331418A/", true],
+    ["https://github.com/anthropics/claude-code", true],
+    ["https://github.com/python/cpython", true],
+    ["http://github.com/user/repo", true],
+    ["https://github.com/user-name/repo.name", true],
+    ["https://github.com/user_name/repo_name", true],
+    ["https://github.com/python/cpython/", true],
+    ["https://github.com/anthropics/claude-code/", true],
+    ["https://gist.github.com/user/abc123", true],
+    ["https://www.github.com/user/repo", true],
+    ["http://www.github.com/user/repo", true],
+    ["https://github.com/Anthropic/Claude", true],
+    ["https://github.com/Microsoft/TypeScript", true],
+    ["https://github.com/OWNER/REPO", true],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit", true],
+    ["http://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit", true],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit#slide=id.p", true],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit#slide=id.g12345", true],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/pub", true],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/view", true],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/embed", true],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/edit?usp=sharing", true],
+    [
+      "https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960/pub?start=true&loop=true",
+      true,
+    ],
+    ["https://docs.google.com/presentation/d/1W543BSd-hHANrJOzCPyNf-r3x0s5s7ljc9xA7a7x960", true],
+    ["https://speakerdeck.com/tomohisa/introducing-decider-pattern-with-event-sourcing", true],
+    ["https://speakerdeck.com/user/slide-name", true],
+    ["http://speakerdeck.com/user/presentation", true],
+    ["https://speakerdeck.com/user-name/slide-with-dashes", true],
+    ["https://qiita.com/driller/items/31c1ff4d0bf5813f624f", true],
+    ["https://qiita.com/user_name/items/abc123def456", true],
+    ["http://qiita.com/user/items/item123", true],
+    ["https://fin-py.connpass.com/event/381982/", true],
+    ["https://fin-py.connpass.com/event/381982", true],
+    ["https://pycon-jp.connpass.com/event/123456/", true],
+    ["http://example-group.connpass.com/event/12345/", true],
+    ["https://youtube.com/channel/abc", false],
+    ["https://twitter.com/user", false],
+    ["https://note.com/user", false],
+    ["https://gist.github.com/", false],
+    ["https://example.com/user/articles/abc", false],
+    ["https://zenn.dev/user", false],
+    ["https://zenn.dev/user/books/abc", false],
+    ["https://zenn.dev/user/scraps/abc", false],
+    ["https://zenn.dev/user/articles/", false],
+    ["https://zenn.dev/user/articles", false],
+    ["https://zenn.dev/user/articles/abc123/", false],
+    ["https://zenn.dev/zenn/articles/markdown-guide/", false],
+    ["https://zenn.dev/user/articles/abc123?ref=twitter", false],
+    ["https://zenn.dev/zenn/articles/markdown-guide?utm_source=share", false],
+    ["https://note.com/companies/5243", false],
+    ["https://money.note.com/invalid/5243", false],
+    ["https://money.note.com/companies/", false],
+    ["https://example.com/companies/5243", false],
+    ["https://example.com/user/repo", false],
+    ["https://github.com/user", false],
+    ["https://github.com/user/", false],
+    ["https://github.com/user/repo/issues", false],
+    ["https://github.com/user/repo/pull/123", false],
+    ["https://github.com/user/repo/blob/main/file.py", false],
+    ["https://example.com/presentation/d/1W543BSd/edit", false],
+    ["https://docs.google.com/document/d/1W543BSd/edit", false],
+    ["https://docs.google.com/spreadsheets/d/1W543BSd/edit", false],
+    ["https://docs.google.com/presentation/d/", false],
+    ["https://docs.google.com/presentation/", false],
+    ["https://speakerdeck.com/user/slide/", false],
+    ["https://example.com/user/slide", false],
+    ["https://speakerdeck.com/user", false],
+    ["https://speakerdeck.com/", false],
+    ["https://speakerdeck.com", false],
+    ["https://speakerdeck.com/user/slide/extra", false],
+    ["https://example.com/user/items/abc", false],
+    ["https://www.qiita.com/user/items/abc123", false],
+    ["https://qiita.com/user", false],
+    ["https://qiita.com/user/articles/abc", false],
+    ["https://qiita.com/user/posts/abc", false],
+    ["https://qiita.com/user/items/", false],
+    ["https://qiita.com/user/items", false],
+    ["https://qiita.com/user/items/abc123/", false],
+    ["https://qiita.com/driller/items/31c1ff4d0bf5813f624f/", false],
+    ["https://qiita.com/user/items/abc123?ref=twitter", false],
+    ["https://qiita.com/driller/items/31c1ff4d0bf5813f624f?utm_source=share", false],
+    ["https://example.com/event/123/", false],
+    ["https://connpass.com/event/123/", false],
+    ["https://www.connpass.com/event/123/", false],
+    ["https://fin-py.connpass.com/user/123/", false],
+    ["https://fin-py.connpass.com/", false],
+    ["https://fin-py.connpass.com/event/", false],
+    ["https://fin-py.connpass.com/event", false],
+    ["https://fin-py.connpass.com/event/381982/?ref=series", false],
+    ["https://fin-py.connpass.com/event/381982?utm_source=share", false],
+    ["https://fin-py.connpass.com/user/drillan/", false],
+    ["https://fin-py.connpass.com/event/381982/participation/", false],
+    ["https://fin-py.connpass.com/event/381982/waitlist/", false],
+  ])("url of a dedicated service: %s -> %p", (url, expected) => {
+    expect(hasDedicatedPattern(url)).toBe(expected);
   });
 });

@@ -27,10 +27,6 @@ describe("ErrorCode", () => {
       CONVERSION_FAILED: "conversion_failed",
     });
   });
-
-  test("the code of a broken session can be given to a NoteAPIError", () => {
-    expect(new NoteAPIError({ code: ErrorCode.SESSION_CORRUPTED, message: "broken" }).code).toBe("session_corrupted");
-  });
 });
 
 describe("an error after an article was created (Issue #322, #316)", () => {

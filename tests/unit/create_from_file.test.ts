@@ -5,7 +5,6 @@ import { join } from "node:path";
 import * as articles from "../../src/api/articles.ts";
 import * as images from "../../src/api/images.ts";
 import { ErrorCode, NoteAPIError, RefusedError, TransportError } from "../../src/errors.ts";
-import { type Image, ImageType } from "../../src/models.ts";
 import { markdownToHtml } from "../../src/utils/markdown_to_html.ts";
 import { callTool } from "../e2e/helpers/tools.ts";
 import { DENIED_REASON, denyFile } from "../helpers/denied_file.ts";
@@ -33,13 +32,9 @@ beforeEach(() => {
   useSavedSession(SESSION);
   create = spyOn(articles, "createDraft").mockResolvedValue(returnedDraft());
   update = spyOn(articles, "updateArticle").mockResolvedValue(returnedDraft());
-  uploadBody = spyOn(images, "uploadBodyImage").mockResolvedValue(uploadedImage(ImageType.BODY));
-  uploadEyecatch = spyOn(images, "uploadEyecatchImage").mockResolvedValue(uploadedImage(ImageType.EYECATCH));
+  uploadBody = spyOn(images, "uploadBodyImage").mockResolvedValue(UPLOADED_URL);
+  uploadEyecatch = spyOn(images, "uploadEyecatchImage").mockResolvedValue(UPLOADED_URL);
 });
-
-function uploadedImage(imageType: ImageType): Image {
-  return { key: "k", url: UPLOADED_URL, originalPath: "p", sizeBytes: 1, uploadedAt: 1, imageType };
-}
 
 /** Writes a file next to the Markdown file and returns its path. */
 function writeFile(name: string, content = "\x89PNG"): string {
@@ -63,12 +58,10 @@ describe("the images of the body", () => {
     const lines = await linesFrom('# Test\n\n![説明](./test.png "キャプション")\n');
 
     expect(lines).toEqual([...CREATED, "   アップロードした画像: 1件"]);
-    // Only the session and the path: the draft's ID is not passed (Issue #384)
     expect(uploadBody.mock.calls).toEqual([[SESSION, image]]);
     expect(update.mock.calls).toEqual([
       [SESSION, KEY, { title: "Test", body: expect.stringContaining(`![説明](${UPLOADED_URL} "キャプション")`) }],
     ]);
-    // Issue #273
     expect(markdownToHtml(update.mock.calls[0]?.[2].body ?? "")).toContain("<figcaption>キャプション</figcaption>");
   });
 
@@ -91,7 +84,7 @@ describe("the images of the body", () => {
     writeFile("ok.png");
     writeFile("ng.png");
     uploadBody
-      .mockResolvedValueOnce(uploadedImage(ImageType.BODY))
+      .mockResolvedValueOnce(UPLOADED_URL)
       .mockRejectedValueOnce(new NoteAPIError({ code: ErrorCode.UPLOAD_FAILED, message: "S3 403" }));
 
     expect(await linesFrom("# T\n\n![](./ok.png)\n\n![](./ng.png)\n\n![](./missing.png)\n")).toEqual([
@@ -252,7 +245,7 @@ describe("a failure after the draft was created", () => {
   });
 
   test("of an upload names the image and the draft", async () => {
-    uploadBody.mockResolvedValueOnce(uploadedImage(ImageType.BODY)).mockRejectedValueOnce(TIMEOUT);
+    uploadBody.mockResolvedValueOnce(UPLOADED_URL).mockRejectedValueOnce(TIMEOUT);
 
     const message = await toolError(() => createFrom(`# T\n${BODY}`));
 

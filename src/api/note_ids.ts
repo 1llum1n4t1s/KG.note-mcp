@@ -33,7 +33,7 @@ export function requireArticleKey(articleId: string): void {
   if (isArticleKey(articleId)) return;
   const message = isNumericId(articleId)
     ? `Numeric article ID '${articleId}' is not supported. Please use the article key format (e.g., '${EXAMPLE_KEY}'). ` +
-      "You can get the article key from create_draft() or list_articles()."
+      "You can get the article key from note_create_draft or note_list_articles."
     : `Invalid article ID format: '${articleId}'. Use the article key format (e.g., '${EXAMPLE_KEY}').`;
   throw new NoteAPIError({ code: ErrorCode.INVALID_INPUT, message, details: { article_id: articleId } });
 }

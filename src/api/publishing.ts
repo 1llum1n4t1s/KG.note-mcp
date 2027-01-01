@@ -59,7 +59,6 @@ function requireNotPaid(article: NoteDetail, articleKey: string): void {
 function unknownResultNote(articleKey: string, tags: Tags, wasPublished: boolean): string {
   const unknown = `記事（${articleKey}）が公開されたか分かりません。`;
   const publishAgain = `${publishCall(articleKey, tags)} で公開し直してください。`;
-  // note_get_article cannot tell for an article published before: it returns the unpublished edits
   if (wasPublished) {
     return `${unknown}公開中の記事のページで内容を確かめ、変更が反映されていなければ ${publishAgain}`;
   }
@@ -132,11 +131,9 @@ async function publishDraft(session: Session, articleKey: string, tags: Tags, st
     response = await new NoteAPIClient(session).put(`/v1/text_notes/${detail.id}`, json);
     status = parseResponse(publishUpdateResponse, response, OP_PUBLISH).data.status;
   } catch (error) {
-    // A wrong "not published" would leave an article live that the user takes for a draft (Issue #470)
     if (!mayHaveTakenEffect(error, { doubtsEvery5xx: true })) throw error;
     throw unknownPublishError(error, articleKey, tags, wasPublished);
   }
-  // The response is the article, which tells whether it went live (Issue #322)
   if (status !== ArticleStatus.PUBLISHED) {
     throw new NoteAPIError({
       code: ErrorCode.API_ERROR,

@@ -14,7 +14,6 @@ describe("note_list_articles", () => {
   test.each([
     [ArticleStatus.DRAFT, "下書き"],
     [ArticleStatus.PUBLISHED, "公開済み"],
-    // Not called published: what note.com means by these was not measured
     [ArticleStatus.PRIVATE, "private"],
     [ArticleStatus.DELETED, "deleted"],
   ])("names the status %s", async (status, label) => {
@@ -35,6 +34,32 @@ describe("note_list_articles", () => {
     spyOn(listing, "listArticles").mockResolvedValue({ articles: [], total, page, hasMore: false });
 
     expect(await callTool("note_list_articles", { page, limit })).toBe(expected);
+  });
+});
+
+describe("the status filter of note_list_articles", () => {
+  const accepted = [...Object.values(ArticleStatus), "all"];
+  const named = accepted.join("/");
+
+  test.each(accepted)("accepts %s", async (status) => {
+    spyOn(listing, "listArticles").mockResolvedValue({ articles: [], total: 0, page: 1, hasMore: false });
+
+    expect(await callTool("note_list_articles", { status })).toBe("記事が見つかりませんでした。");
+  });
+
+  test("is described with every value it accepts", async () => {
+    const { tools } = await (await connectClient()).listTools();
+    const tool = tools.find(({ name }) => name === "note_list_articles");
+
+    expect(tool?.inputSchema.properties?.status).toMatchObject({
+      description: `フィルタするステータス（${named}）`,
+    });
+  });
+
+  test("names every value it accepts when it refuses another", async () => {
+    expect(await toolError(() => callTool("note_list_articles", { status: "archived" }))).toBe(
+      `無効なステータスです: archived。${named}のいずれかを指定してください。`,
+    );
   });
 });
 
@@ -92,7 +117,6 @@ describe("the description of", () => {
   });
 
   test("note_set_username says that it is not normally used", async () => {
-    // A login that cannot get the username fails and saves no session (Issue #504)
     const { description } = await described("note_set_username");
 
     expect(description).toContain("通常は使いません");

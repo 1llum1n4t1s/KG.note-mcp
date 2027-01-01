@@ -1,19 +1,19 @@
 import { decodeReferences } from "../utils/character_references.ts";
 
-export const YOUTUBE_PATTERN = /^https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]+$/;
-export const TWITTER_PATTERN = /^https?:\/\/(?:www\.)?(?:twitter\.com|x\.com)\/\w+\/status\/\d+$/;
-export const NOTE_PATTERN = /^https?:\/\/note\.com\/\w+\/n\/\w+$/;
-export const GIST_PATTERN = /^https?:\/\/gist\.github\.com\/[\w-]+\/\w+\/?(?:#[\w-]+)?$/;
-export const MONEY_PATTERN = /^https?:\/\/money\.note\.com\/(?:companies|us-companies|indices|investments)\/[\w-]+\/?$/;
-export const ZENN_PATTERN = /^https?:\/\/zenn\.dev\/[\w-]+\/articles\/[\w-]+$/;
-export const QIITA_PATTERN = /^https?:\/\/qiita\.com\/[\w-]+\/items\/\w+$/;
+const YOUTUBE_PATTERN = /^https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]+$/;
+const TWITTER_PATTERN = /^https?:\/\/(?:www\.)?(?:twitter\.com|x\.com)\/\w+\/status\/\d+$/;
+const NOTE_PATTERN = /^https?:\/\/note\.com\/\w+\/n\/\w+$/;
+const GIST_PATTERN = /^https?:\/\/gist\.github\.com\/[\w-]+\/\w+\/?(?:#[\w-]+)?$/;
+const MONEY_PATTERN = /^https?:\/\/money\.note\.com\/(?:companies|us-companies|indices|investments)\/[\w-]+\/?$/;
+const ZENN_PATTERN = /^https?:\/\/zenn\.dev\/[\w-]+\/articles\/[\w-]+$/;
+const QIITA_PATTERN = /^https?:\/\/qiita\.com\/[\w-]+\/items\/\w+$/;
 /** Pages of a group's subdomain: connpass has no event under `www.`. */
-export const CONNPASS_PATTERN = /^https?:\/\/(?!www\.)[\w-]+\.connpass\.com\/event\/\d+\/?$/;
+const CONNPASS_PATTERN = /^https?:\/\/(?!www\.)[\w-]+\.connpass\.com\/event\/\d+\/?$/;
 /** The top page of a repository only: registering a page below it as `githubRepository` failed with 400. */
-export const GITHUB_REPO_PATTERN = /^https?:\/\/(?:www\.)?github\.com\/[\w-]+\/[\w.-]+\/?$/;
-export const GOOGLE_SLIDES_PATTERN =
+const GITHUB_REPO_PATTERN = /^https?:\/\/(?:www\.)?github\.com\/[\w-]+\/[\w.-]+\/?$/;
+const GOOGLE_SLIDES_PATTERN =
   /^https?:\/\/docs\.google\.com\/presentation\/d\/[\w-]+(?:\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/;
-export const SPEAKERDECK_PATTERN = /^https?:\/\/speakerdeck\.com\/[\w-]+\/[\w-]+$/;
+const SPEAKERDECK_PATTERN = /^https?:\/\/speakerdeck\.com\/[\w-]+\/[\w-]+$/;
 
 /** A page that is embedded as a card, as note.com's editor does with any URL of no other service (Issue #262). */
 export const EXTERNAL_ARTICLE = "external-article";

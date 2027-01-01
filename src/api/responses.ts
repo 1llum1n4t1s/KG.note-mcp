@@ -109,8 +109,6 @@ const noteDetailSchema = z.object({
   name: optionalText,
   body: optionalText,
   hashtag_notes: z.array(z.object({ hashtag: z.object({ name: requiredText }) })),
-  created_at: optionalText,
-  publish_at: optionalText,
   note_url: optionalText,
   note_draft: noteDraftSchema.nullable().default(null),
   price: integerSchema.nullable().default(null),
@@ -158,7 +156,9 @@ export function draftTitle(detail: NoteDetail): string {
 
 /** Returns the body of the draft edits, or the article's body when they have none. */
 export function draftBody(detail: NoteDetail): string {
-  return detail.note_draft?.body || detail.body || "";
+  const edited = detail.note_draft?.body;
+  const body = typeof edited === "string" ? edited : detail.body;
+  return body || "";
 }
 
 /** Returns the article with its draft edits, not the published title and body (Issue #318). */
@@ -170,8 +170,6 @@ export function articleFromDetail(detail: NoteDetail): Article {
     body: draftBody(detail),
     status: detail.status,
     tags: detail.hashtag_notes.map(({ hashtag }) => normalizeTag(hashtag.name)),
-    createdAt: detail.created_at,
-    publishedAt: detail.publish_at,
     url: detail.note_url,
   });
 }
@@ -229,8 +227,6 @@ const noteListItemSchema = z.object({
   status: articleStatus,
   name: optionalText,
   body: optionalText,
-  createdAt: optionalText,
-  publishAt: optionalText,
   noteDraft: noteDraftSchema.nullable().default(null),
 });
 
@@ -258,8 +254,6 @@ export function articleFromListItem(item: NoteListItem): Article {
     title: listItemTitle(item),
     body: item.body || "",
     status: item.status,
-    createdAt: item.createdAt,
-    publishedAt: item.publishAt,
   });
 }
 

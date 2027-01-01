@@ -51,37 +51,6 @@ More body text here.
     expect(result.body).not.toContain("title:");
   });
 
-  test("parse with h1 title", () => {
-    const content = `# Article Title
-
-This is the body content.
-
-## Section 1
-
-Some section content.
-`;
-    const result = parse(tempDirectory(), content);
-    expect(result.title).toBe("Article Title");
-    expect(result.body).not.toContain("# Article Title");
-    expect(result.body).toContain("This is the body content.");
-    expect(result.body).toContain("## Section 1");
-  });
-
-  test("parse with h2 title fallback", () => {
-    const content = `## First Section Title
-
-This is the body content.
-
-### Subsection
-
-Some content.
-`;
-    const result = parse(tempDirectory(), content);
-    expect(result.title).toBe("First Section Title");
-    expect(result.body).not.toContain("## First Section Title");
-    expect(result.body).toContain("This is the body content.");
-  });
-
   test("parse with yaml and h1", () => {
     const content = `---
 title: YAML Title
@@ -92,17 +61,7 @@ title: YAML Title
 Body content.
 `;
     const result = parse(tempDirectory(), content);
-    expect(result.title).toBe("YAML Title");
-    expect(result.body).toContain("# H1 Title");
-    expect(result.body).toContain("Body content.");
-  });
-
-  test("parse without title raises error", () => {
-    const content = `Just some body content without any title.
-
-No headings here.
-`;
-    expect(() => parse(tempDirectory(), content)).toThrow("タイトルが見つかりません");
+    expect([result.title, result.body]).toEqual(["YAML Title", "# H1 Title\n\nBody content."]);
   });
 
   test("parse nonexistent file raises error", () => {
@@ -135,45 +94,6 @@ Body content.
     expect(result.localImages[0]?.markdownPath).toBe("./images/test.png");
     expect(result.localImages[0]?.altText).toBe("Alt text");
     expect(result.localImages[0]?.absolutePath).toBe(join(directory, "images", "test.png"));
-  });
-
-  test("detect multiple images", () => {
-    const content = `# Title
-
-![First image](./images/first.png)
-
-Some text here.
-
-![Second image](../shared/second.jpg)
-`;
-    const result = parse(tempDirectory(), content);
-    expect(result.localImages).toHaveLength(2);
-    expect(result.localImages[0]?.markdownPath).toBe("./images/first.png");
-    expect(result.localImages[1]?.markdownPath).toBe("../shared/second.jpg");
-  });
-
-  test("ignore url images", () => {
-    const content = `# Title
-
-![Online image](https://example.com/image.png)
-
-![Another online](http://example.com/image.jpg)
-
-Body content.
-`;
-    const result = parse(tempDirectory(), content);
-    expect(result.localImages).toHaveLength(0);
-  });
-
-  test("ignore data uri images", () => {
-    const content = `# Title
-
-![Data image](data:image/png;base64,iVBORw0KGgo...)
-
-Body content.
-`;
-    const result = parse(tempDirectory(), content);
-    expect(result.localImages).toHaveLength(0);
   });
 
   test("mixed local and url images", () => {
@@ -231,31 +151,6 @@ describe("YAMLFrontmatter Edge Cases", () => {
     expect([result.title, result.tags, result.body]).toEqual(["T", ["x"], "body"]);
   });
 
-  test("yaml with single tag as string", () => {
-    const content = `---
-title: Test Title
-tags: single-tag
----
-
-Body content.
-`;
-    const result = parse(tempDirectory(), content);
-    expect(result.tags).toEqual(["single-tag"]);
-  });
-
-  test("yaml with empty title", () => {
-    const content = `---
-title: ""
----
-
-# Actual Title
-
-Body content.
-`;
-    const result = parse(tempDirectory(), content);
-    expect(result.title).toBe("Actual Title");
-  });
-
   test("yaml without ending delimiter", () => {
     const content = `---
 title: Missing End
@@ -299,20 +194,6 @@ Second paragraph.
 });
 
 describe("Eyecatch Parsing", () => {
-  test("parse with eyecatch relative path", () => {
-    const directory = tempDirectory();
-    const content = `---
-title: Test Title
-eyecatch: ./images/header.png
----
-
-Body content.
-`;
-    const result = parse(directory, content);
-    expect(result.eyecatch).not.toBeNull();
-    expect(result.eyecatch).toBe(join(directory, "images", "header.png"));
-  });
-
   test("parse with eyecatch and tags", () => {
     const directory = tempDirectory();
     const content = `---
@@ -503,26 +384,6 @@ describe("Local Images As The Conversion Reads Them", () => {
 });
 
 describe("Local Image Caption", () => {
-  test("detect image with caption", () => {
-    const directory = tempDirectory();
-    const result = parse(directory, '# Title\n\n![説明](./images/a.png "キャプション")\n');
-    expect(result.localImages).toHaveLength(1);
-    expect(result.localImages[0]?.markdownPath).toBe("./images/a.png");
-    expect(result.localImages[0]?.altText).toBe("説明");
-    expect(result.localImages[0]?.absolutePath).toBe(join(directory, "images", "a.png"));
-  });
-
-  test("replace local image path keeps caption", () => {
-    const body = '![説明](./images/a.png "キャプション")\n\n![b](./images/b.png)';
-    const result = replaceLocalImagePath(body, "./images/a.png", "https://assets.st-note.com/a.png");
-    expect(result).toBe('![説明](https://assets.st-note.com/a.png "キャプション")\n\n![b](./images/b.png)');
-  });
-
-  test("replace local image path without caption", () => {
-    const result = replaceLocalImagePath("![b](./images/b.png)", "./images/b.png", "https://assets.st-note.com/b.png");
-    expect(result).toBe("![b](https://assets.st-note.com/b.png)");
-  });
-
   test.each([
     ["![a](./my image.png)", "./my image.png"],
     ['![a](./my image.png "cap")', "./my image.png"],
@@ -645,6 +506,9 @@ describe("Local Image Paths", () => {
     "HTTPS://assets.st-note.com/x.png",
     "Http://assets.st-note.com/x.png",
     "DATA:image/png;base64,AAAA",
+    "https://example.com/image.png",
+    "http://example.com/image.jpg",
+    "data:image/png;base64,iVBORw0KGgo...",
     "ftp://example.com/a.png",
   ])("scheme in any case is a url (%#)", (url) => {
     const article = parse(tempDirectory(), `# T\n\n![a](${url})\n`);

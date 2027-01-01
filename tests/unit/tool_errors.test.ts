@@ -22,9 +22,6 @@ import { createSession } from "../helpers/session.ts";
 import { makeTempDir } from "../helpers/temp_dir.ts";
 import { connectClient, returnedDraft, useSavedSession } from "../helpers/tool_client.ts";
 
-// A failed tool is an MCP error, and an answer or a partly failed result is not (Issue #482). `callTool` throws the
-// text of a result with `isError` as `ToolError` and returns the text of any other
-
 type Arguments = Readonly<Record<string, unknown>>;
 
 const KEY = "n1234567890ab";
@@ -209,7 +206,7 @@ describe("wrong arguments", () => {
     const list = spyOn(listing, "listArticles");
 
     expect(await toolError(() => callTool("note_list_articles", { status: "x" }))).toBe(
-      "無効なステータスです: x。draft/published/allのいずれかを指定してください。",
+      "無効なステータスです: x。draft/published/private/deleted/allのいずれかを指定してください。",
     );
     expect(list).not.toHaveBeenCalled();
   });

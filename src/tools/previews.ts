@@ -26,7 +26,6 @@ API経由でプレビューアクセストークンを取得し、直接プレ�
       annotations: SHOWS,
     },
     async ({ article_key }, { signal }) => {
-      // Noted before the session is read, so that a logout in between is noticed
       const { logoutCount } = BrowserManager.getInstance();
       const show = requireSession(
         () => sessions.load(),

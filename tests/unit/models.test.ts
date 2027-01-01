@@ -1,14 +1,7 @@
 import "../isolation.ts";
 import { describe, expect, test } from "bun:test";
 import { ZodError } from "zod";
-import {
-  ArticleStatus,
-  type ArticleSummary,
-  createArticle,
-  deleteErrorNotDraft,
-  normalizeTag,
-  Session,
-} from "../../src/models.ts";
+import { ArticleStatus, createArticle, deleteErrorNotDraft, normalizeTag, Session } from "../../src/models.ts";
 import { createSession, nowInSeconds } from "../helpers/session.ts";
 
 describe("Session", () => {
@@ -71,11 +64,6 @@ test("an article's fields that are not given are empty", () => {
     body: "",
     status: "draft",
     tags: [],
-    eyecatchImageKey: null,
-    prevAccessKey: null,
-    createdAt: null,
-    updatedAt: null,
-    publishedAt: null,
     url: "u",
     failedEmbedUrls: [],
   });
@@ -95,12 +83,6 @@ test.each([
   ["", ""],
 ])("normalizeTag keeps only the name of %p", (tag, name) => {
   expect(normalizeTag(tag)).toBe(name);
-});
-
-test("an article summary may have an empty title", () => {
-  const summary: ArticleSummary = { articleId: "12345678", articleKey: "n1234567890ab", title: "" };
-
-  expect(summary.title).toBe("");
 });
 
 test("the message for an article that is no draft names its status", () => {

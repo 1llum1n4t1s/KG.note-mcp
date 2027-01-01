@@ -28,7 +28,7 @@ note_list_articlesで記事一覧を取得し、IDを確認できます。`,
       annotations: REPLACES,
     },
     requireSession(load, async (session, { file_path, note_id }) => {
-      const { url } = await uploadEyecatchImage(session, file_path, note_id);
+      const url = await uploadEyecatchImage(session, file_path, note_id);
       return `アイキャッチ画像をアップロードしました。URL: ${url}`;
     }),
   );
@@ -47,7 +47,7 @@ JPEG、PNG、GIF形式の画像をアップロードできます。
       annotations: ADDS,
     },
     requireSession(load, async (session, { file_path }) => {
-      const { url } = await uploadBodyImage(session, file_path);
+      const url = await uploadBodyImage(session, file_path);
       return (
         `本文用画像をアップロードしました。URL: ${url}\n\n` +
         "※画像を記事に直接挿入するには note_insert_body_image を使用してください。"

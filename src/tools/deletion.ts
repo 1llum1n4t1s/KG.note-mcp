@@ -111,7 +111,6 @@ note.com が一部の下書きの確認か削除だけを拒否したときは�
       if (!confirm) return bulkPreviewText(await previewAllDraftsDeletion(session));
       const result = await deleteAllDrafts(session, signal);
       const text = bulkResultText(result);
-      // Not an error when some were deleted: a client may drop or retry a failed call as if nothing was done
       if (result.failedCount > 0 && result.deletedCount === 0) throw new ToolError(text);
       return text;
     }),

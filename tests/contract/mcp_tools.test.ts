@@ -6,7 +6,6 @@ import { setEnv } from "../helpers/after_test.ts";
 import { useFileSession } from "../helpers/capture.ts";
 import { connectClient } from "../helpers/tool_client.ts";
 
-// Written out instead of imported from src: a client decides by these hints whether to ask the user
 const READS = { readOnlyHint: true };
 const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
 const REPLACES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };

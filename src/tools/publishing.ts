@@ -22,7 +22,6 @@ async function publish(
 ): Promise<Article> {
   if (article_id !== null) {
     if (title !== null || body !== null) {
-      // They would be ignored and the saved content published (Issue #470)
       throw new NoteAPIError({
         code: ErrorCode.INVALID_INPUT,
         message:

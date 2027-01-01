@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { ErrorCode, NoteAPIError } from "../errors.ts";
 import { sendRequest } from "../http.ts";
-import { type Image, ImageType, type Session } from "../models.ts";
+import type { Session } from "../models.ts";
 import { extensionOf } from "../utils/content_type.ts";
 import { isMissing } from "../utils/files.ts";
 import { NOTE_IMAGE_SIZE } from "../utils/markdown_text.ts";
@@ -35,7 +35,6 @@ function contentTypeOf(filePath: string): string {
   const extension = extensionOf(basename(filePath));
   const contentType = CONTENT_TYPES.get(extension.toLowerCase());
   if (contentType !== undefined) return contentType;
-  // note.com refuses WebP for body images and eyecatches alike (Issue #264)
   const advice =
     extension.toLowerCase() === ".webp"
       ? "note.com does not accept WebP images. Convert the file to JPEG or PNG. "
@@ -50,14 +49,16 @@ function contentTypeOf(filePath: string): string {
  * Checks an image file before it is uploaded.
  *
  * @returns Its Content-Type
- * @throws NoteAPIError INVALID_INPUT if it does not exist, is not JPEG, PNG or GIF by its name, or is unreadable, empty
- *   or too large
+ * @throws NoteAPIError INVALID_INPUT if it does not exist, is not JPEG, PNG or GIF by its name, is not a regular file,
+ *   or is unreadable, empty or too large
  */
 export async function validateImageFile(filePath: string): Promise<string> {
   if (isMissing(filePath)) throw invalidImage(`File not found: ${filePath}`, filePath);
   const contentType = contentTypeOf(filePath);
   const status = await reportingUnreadable(filePath, () => stat(filePath));
-  if (status.size === 0 && status.isFile()) throw invalidImage(`File is empty: ${filePath}`, filePath);
+  if (status.isDirectory()) throw invalidImage(`Path is a directory, not a file: ${filePath}`, filePath);
+  if (!status.isFile()) throw invalidImage(`Not a regular file: ${filePath}`, filePath);
+  if (status.size === 0) throw invalidImage(`File is empty: ${filePath}`, filePath);
   if (status.size > MAX_IMAGE_SIZE) {
     throw invalidImage(
       `File size (${status.size} bytes) exceeds maximum allowed size (${MAX_IMAGE_SIZE} bytes)`,
@@ -74,30 +75,15 @@ async function readImageFile(filePath: string): Promise<UploadFile> {
   return { name: basename(filePath), content, contentType };
 }
 
-function uploadedImage(
-  imageType: ImageType,
-  filePath: string,
-  { content }: UploadFile,
-  uploaded: Pick<Image, "key" | "url">,
-): Image {
-  return {
-    key: uploaded.key,
-    url: uploaded.url,
-    originalPath: filePath,
-    sizeBytes: content.byteLength,
-    uploadedAt: Math.floor(Date.now() / 1000),
-    imageType,
-  };
-}
-
 /**
  * Uploads the eyecatch (header) image of an article, which replaces the one it has.
  *
  * @param articleId The key or the numeric ID
+ * @returns The URL of the image
  * @throws NoteAPIError INVALID_INPUT as `validateImageFile`, before any request; or if a request fails. The upload may
  *   have taken effect then; doing it again does no harm, since it replaces the image.
  */
-export async function uploadEyecatchImage(session: Session, filePath: string, articleId: string): Promise<Image> {
+export async function uploadEyecatchImage(session: Session, filePath: string, articleId: string): Promise<string> {
   const file = await readImageFile(filePath);
   const numericId = await resolveNumericId(session, articleId);
   const response = await new NoteAPIClient(session).post("/v1/image_upload/note_eyecatch", {
@@ -105,7 +91,7 @@ export async function uploadEyecatchImage(session: Session, filePath: string, ar
     files: { file },
   });
   const uploaded = parseResponse(eyecatchUploadResponse, response, "アイキャッチ画像のアップロード").data;
-  return uploadedImage(ImageType.EYECATCH, filePath, file, uploaded);
+  return uploaded.url;
 }
 
 /**
@@ -114,10 +100,11 @@ export async function uploadEyecatchImage(session: Session, filePath: string, ar
  * note.com signs a request to S3, which gets every signed field as received, in its order, and then the file: a field
  * that is left out makes S3 refuse the request (Issue #267).
  *
+ * @returns The URL of the image
  * @throws NoteAPIError INVALID_INPUT as `validateImageFile`, before any request; or if a request fails. The image may
  *   have been uploaded then; doing it again does no harm, since no article uses it.
  */
-export async function uploadBodyImage(session: Session, filePath: string): Promise<Image> {
+export async function uploadBodyImage(session: Session, filePath: string): Promise<string> {
   const file = await readImageFile(filePath);
   const response = await new NoteAPIClient(session).post("/v3/images/upload/presigned_post", {
     data: { filename: file.name },
@@ -133,8 +120,7 @@ export async function uploadBodyImage(session: Session, filePath: string): Promi
       details: { status: s3Response.status, response: s3Response.text },
     });
   }
-  const { key = null } = post;
-  return uploadedImage(ImageType.BODY, filePath, file, { key, url });
+  return url;
 }
 
 /** Builds the figure note.com's editor saves for an image. */
@@ -171,7 +157,7 @@ export async function insertImageViaApi(
 ): Promise<InsertedImage> {
   await validateImageFile(filePath);
   const article = await getArticleRawHtml(session, articleKey);
-  const { url } = await uploadBodyImage(session, filePath);
+  const url = await uploadBodyImage(session, filePath);
   await appendUploadedFigure(session, article, imageFigure(url, caption), {
     uploaded: "画像",
     added: "画像",

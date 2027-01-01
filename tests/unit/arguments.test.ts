@@ -2,8 +2,6 @@ import "../isolation.ts";
 import { expect, test } from "bun:test";
 import { integer } from "../../src/tools/arguments.ts";
 
-// Some clients send every argument as a text
-
 test.each([
   [undefined, 300],
   [5, 5],

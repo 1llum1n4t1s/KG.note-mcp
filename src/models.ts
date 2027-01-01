@@ -110,15 +110,7 @@ export const ArticleStatus = {
 
 export type ArticleStatus = (typeof ArticleStatus)[keyof typeof ArticleStatus];
 
-/** Which endpoint of note.com an image is uploaded to. */
-export const ImageType = {
-  EYECATCH: "eyecatch",
-  BODY: "body",
-} as const;
-
-export type ImageType = (typeof ImageType)[keyof typeof ImageType];
-
-/** An article of note.com. The timestamps are ISO 8601. */
+/** An article of note.com. */
 export interface Article {
   readonly id: string;
   readonly key: string;
@@ -127,11 +119,6 @@ export interface Article {
   readonly status: ArticleStatus;
   /** Names without the `#` prefix. */
   readonly tags: readonly string[];
-  readonly eyecatchImageKey: string | null;
-  readonly prevAccessKey: string | null;
-  readonly createdAt: string | null;
-  readonly updatedAt: string | null;
-  readonly publishedAt: string | null;
   readonly url: string | null;
   /** Embed URLs whose server key could not be fetched while saving the article. */
   readonly failedEmbedUrls: readonly string[];
@@ -143,11 +130,6 @@ export function createArticle(
 ): Article {
   return {
     tags: [],
-    eyecatchImageKey: null,
-    prevAccessKey: null,
-    createdAt: null,
-    updatedAt: null,
-    publishedAt: null,
     url: null,
     failedEmbedUrls: [],
     ...fields,
@@ -161,19 +143,6 @@ export interface ArticleInput {
   readonly body: string;
   /** Sent only when creating and publishing at once: note.com saves no tags on a draft (Issue #324). */
   readonly tags?: readonly string[];
-  readonly eyecatchImagePath?: string | null;
-}
-
-/** An uploaded image. */
-export interface Image {
-  /** Null if the endpoint returned none, as the one for eyecatch images does. */
-  readonly key: string | null;
-  readonly url: string;
-  readonly originalPath: string;
-  readonly sizeBytes: number | null;
-  /** Unix timestamp in seconds. */
-  readonly uploadedAt: number;
-  readonly imageType: ImageType;
 }
 
 const TAG_MARKS_PATTERN = new RegExp(`^(?:[#＃]|${UNICODE_SPACE_CLASS})+`);
