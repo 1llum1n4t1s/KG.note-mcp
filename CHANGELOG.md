@@ -6,7 +6,7 @@ note-mcp の利用者に影響する変更を記録します。書き方とバ�
 - 「互換性のない変更」には、ツールの呼び出し、起動の方法、設定、記事の本文のどれかを直す必要が出るかもしれない変更を書きます。0.2.0 までは、Python のコードから使う場合の変更も書いています。
 - 「Investigator」は、note.com の API を調べるための、通信の記録とブラウザ操作の機能です。
 
-## [0.2.1] - 2027-01-01
+## [1.0.0] - 2027-01-01
 
 [drillan/note-mcp](https://github.com/drillan/note-mcp) から派生し、Python から TypeScript と [Bun](https://bun.com/) に書き直しました。MCP のツールの名前と引数は 0.2.0 と同じです（Investigator の `port` を除く）。移り方は [README](README.md#python版からの移り方)にあります。
 

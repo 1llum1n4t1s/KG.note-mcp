@@ -1,6 +1,6 @@
 {
   "name": "note-mcp",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "MCP server for managing note.com articles",
   "license": "MIT",
   "private": true,
