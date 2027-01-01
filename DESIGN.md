@@ -8,8 +8,10 @@ AI アシスタントが MCP ツールから note.com の記事(下書き・公�
 
 | 場所(`src/`) | 責務 |
 |---|---|
-| `main.ts` | stdio・HTTP の起動、終了時の後片付け |
-| `server.ts`、`decorators.ts` | ツール定義、セッション確認、失敗の `ToolError` への変換 |
+| `main.ts`、`cli.ts` | 引数の解釈、stdio・HTTP の起動、終了時の後片付け |
+| `http_server.ts`、`http_guard.ts` | HTTP の待ち受けと接続元の検査 |
+| `server.ts` | MCP サーバーの組み立てと、終了時に閉じるものの一覧 |
+| `tools/`、`decorators.ts` | ツールの定義と登録、セッション確認、失敗の `ToolError` への変換 |
 | `http.ts`、`errors.ts`、`logger.ts` | HTTP の送信、エラーの型、標準エラー出力へのログ |
 | `api/` | note.com との通信、応答の検証、記事操作 |
 | `auth/` | ブラウザログインとセッションの保存 |
