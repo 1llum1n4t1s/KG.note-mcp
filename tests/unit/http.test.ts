@@ -20,9 +20,7 @@ describe("a request without a response", () => {
     ...codes("ERR_PROXY_TUNNEL UnsupportedProxyProtocol", "ProxyError", true),
     ...codes("ERR_INVALID_URL ERR_INVALID_ARG_VALUE", "UnsupportedProtocol", true),
     ...codes("ECONNRESET EPIPE ETIMEDOUT", "ReadError", false),
-    // Bun's code for a broken TLS record or an alert, also after the whole request was sent
     ...codes("EPROTO", "ReadError", false),
-    // The OS may report these on an open connection whose route or address went away
     ...codes("ENETUNREACH EHOSTUNREACH EADDRNOTAVAIL", "ReadError", false),
     ...codes("ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR ERR_TLS_HANDSHAKE_TIMEOUT", "RemoteProtocolError", false),
     ...codes("Malformed_HTTP_Response", "RemoteProtocolError", false),
@@ -104,7 +102,6 @@ describe("the options of fetch", () => {
     expect(options).not.toHaveProperty("proxy");
   });
 
-  // At 1 Mbit/s: Bun does not count what is sent as activity, so a file would end at the limit of a small request
   test.each([
     ["nothing", undefined, 30_000],
     ["a small text", "あ".repeat(41_666), 30_000],

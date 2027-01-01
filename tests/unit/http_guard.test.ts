@@ -17,7 +17,6 @@ test.each([
   ["LOCALHOST:9000", null],
   ["[::1]:9000", null],
   ["::1", null],
-  // The address the client connected to, as a page of another site cannot make the browser send it
   ["192.168.1.5:9000", null],
   ["192.168.1.6:9000", 421],
   ["evil.example.com", 421],
@@ -42,7 +41,6 @@ test.each([
   ["http://[::1]:3000", "127.0.0.1", null],
   ["http://192.168.1.5:9000", "192.168.1.5:9000", null],
   ["http://192.168.1.5", "192.168.1.5:80", null],
-  // A page of this computer's loopback, used through the address of the LAN
   ["http://localhost:3000", "192.168.1.5:9000", 403],
   ["http://192.168.1.5:3000", "192.168.1.5:9000", 403],
   ["https://192.168.1.5:9000", "192.168.1.5:9000", 403],
