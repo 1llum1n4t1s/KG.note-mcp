@@ -263,6 +263,9 @@ test("an update that the keyring refuses tells about the keyring", async () => {
 });
 
 test("a session that cannot be saved because of another server is an error, and the one before is kept", async () => {
+  const previous = secretLimits.maxBytes;
+  afterTest(() => void Object.assign(secretLimits, { maxBytes: previous }));
+  secretLimits.maxBytes = 2500;
   const session = createSession();
   await manager.save(session);
   const lock = ProcessLock.take(join(secretLock.directory, "keyring.lock"));

@@ -106,14 +106,23 @@ async function serve(options: Options, closeSteps: () => CloseStep[]): Promise<n
   const ended = Promise.withResolvers<void>();
   const signals = endingSignals();
   let received: NodeJS.Signals | null = null;
+  const removeHandlers = (): void => {
+    for (const name of signals) process.off(name, interrupt);
+  };
   const interrupt = (signal: NodeJS.Signals): void => {
     received = signal;
-    for (const name of signals) process.off(name, interrupt);
+    removeHandlers();
     ended.resolve();
   };
   for (const name of signals) process.on(name, interrupt);
 
-  const stop = options.http ? await serveHttp(options) : await serveStdio(ended.resolve);
+  let stop: () => void;
+  try {
+    stop = options.http ? await serveHttp(options) : await serveStdio(ended.resolve);
+  } catch (error) {
+    removeHandlers();
+    throw error;
+  }
   await ended.promise;
   warnOfRunningWrites();
   let failure: unknown;

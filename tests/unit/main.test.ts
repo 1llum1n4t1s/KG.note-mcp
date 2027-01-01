@@ -24,6 +24,7 @@ describe("--http", () => {
 
     expect(start.mock.calls[0]?.[1]).toMatchObject({ host, port });
     expect(logs.text).toContain("Error: in use");
+    expect(process.listenerCount("SIGINT")).toBe(0);
   });
 });
 

@@ -1,6 +1,15 @@
 import "../isolation.ts";
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { delimiter, join } from "node:path";
 import { scriptCommand } from "../helpers/shell_script.ts";
 import { makeTempDir } from "../helpers/temp_dir.ts";
@@ -247,11 +256,32 @@ describe("merge-pr.sh", () => {
       expect(exitCode, stderr).toBe(0);
       expect(repo.mergeCalls()).toEqual([`pr merge 1 --squash --match-head-commit ${templateCommits.head}`]);
       expect(await repo.git(repo.main, "rev-parse", "main")).toBe(templateCommits.squash);
-      expect(existsSync(repo.worktree)).toBe(false);
+      // On Windows, the bash that was started in the worktree can keep its empty folder
+      expect(existsSync(repo.worktree) ? readdirSync(repo.worktree) : []).toEqual([]);
       expect(await repo.branches(repo.main)).toEqual(["main"]);
       expect(await repo.branches(repo.remote)).toEqual(["main"]);
     },
   );
+
+  test.skipIf(process.platform !== "win32")("cleans up the rest if a program stands in the worktree", async () => {
+    const repo = copyRepo();
+    const program = Bun.spawn([process.execPath, "-e", "console.log(1); await Bun.sleep(60_000)"], {
+      cwd: repo.worktree,
+      stdout: "pipe",
+    });
+    try {
+      await program.stdout.getReader().read();
+      const { exitCode, stdout, stderr } = await repo.run(["1"], repo.main);
+      expect(exitCode, stderr).toBe(0);
+      expect(stdout).toContain("空のフォルダーが残りました");
+      expect(readdirSync(repo.worktree)).toEqual([]);
+      expect(await repo.branches(repo.main)).toEqual(["main"]);
+      expect(await repo.branches(repo.remote)).toEqual(["main"]);
+    } finally {
+      program.kill();
+      await program.exited;
+    }
+  });
 
   test.concurrent("merges a PR without a local branch", async () => {
     const repo = copyRepo();
