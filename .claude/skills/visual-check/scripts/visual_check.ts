@@ -100,7 +100,6 @@ function withParents(path: string): string[] {
 export function requireWorkDir(path: string): string {
   const resolved = resolveLinks(resolve(path));
   const root = resolveLinks(REPO_ROOT);
-  // A worktree has a .git file instead of a folder
   const repository = withParents(resolved).find((folder) => folder === root || existsSync(join(folder, ".git")));
   if (repository !== undefined) {
     throw new VisualCheckError(
@@ -116,14 +115,12 @@ export function requireWorkDir(path: string): string {
 async function requireDevAccount(): Promise<Session> {
   const devUser = requireDevEnvironment(process.env);
   const dataDir = process.env[DATA_DIR_ENV];
-  // Without it the session would come from the folder of the production account
   if (!dataDir) throw new DevAccountError(`開発用のデータディレクトリを ${DATA_DIR_ENV} で指定してください`);
   const session = await new SessionManager().load();
   if (session === null || session.isExpired()) {
     throw new DevAccountError(`有効なセッションが ${dataDir} にありません`);
   }
   requireDevSession(session, devUser);
-  // The saved name is not enough: note_set_username changes it and keeps the cookies
   const { urlname } = await readUser(session.cookies);
   if (urlname !== devUser) {
     throw new DevAccountError(
@@ -261,7 +258,6 @@ async function takeScreenshots(page: Page, name: string, url: string, folder: st
   }
   await page.waitForTimeout(LOAD_WAIT_MS);
 
-  // Once to the end first: the embeds load when they come into view, and the page grows
   for (let y = 0; y < (await bodyBottom(page, name)); y += LOAD_STEP) await scrollTo(page, y);
   await page.waitForTimeout(LOAD_WAIT_MS);
 
@@ -300,9 +296,7 @@ async function shoot(session: Session, workDir: string): Promise<void> {
 
   const folder = join(workDir, SCREENSHOTS_DIR);
   mkdirSync(folder, { recursive: true });
-  // A shorter article would otherwise leave screenshots of the earlier run
   for (const file of readdirSync(folder)) if (file.endsWith(".png")) rmSync(join(folder, file));
-  // Not headless: the embed of CodePen can stay empty there
   const browser = await launchChromium({ headless: false });
   try {
     for (const [name, url] of urls) print(`${name}: ${await shootArticle(browser, name, url, folder)} 枚`);

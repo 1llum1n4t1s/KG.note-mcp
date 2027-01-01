@@ -1,21 +1,15 @@
-# Dependencies
 node_modules/
 
-# Test coverage
 coverage/
 
-# Logs
 *.log
 
-# Environment variables, which may hold passwords
 .env
 .envrc
 .env.keys
 
-# MCP configuration (user-specific)
 .mcp.json
 
-# Capture files of the investigator (.flow in the Python version), which hold login cookies, and the JSON exported from them
 *.jsonl
 *.jsonl.*
 *.flow
@@ -24,22 +18,16 @@ traffic.json
 traffic.json.*
 *.traffic.json
 *.traffic.json.*
-# Names the investigator examples used before 0.2.0
 /api_calls.json
 /citation_api.json
 /api_investigation.json
 
-# debug
 /debug
 
-# working directories
 /ai_working
 
-# credentials files
 /.cred
-# Investigation output files
 /output
 
-# Local-specific Claude settings and commands (machine-specific)
 .claude/settings.local.json
 .claude/commands/ralph-loop.md

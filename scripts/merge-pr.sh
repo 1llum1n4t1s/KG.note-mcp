@@ -25,8 +25,6 @@ require_clean() {
   [ -z "$changes" ] || fail "未コミットの変更があるため、マージしません: $1"$'\n'"$changes"
 }
 
-# On Windows, git cannot delete a folder that a program stands in, such as the
-# shell this script was started from. By then git has emptied and unregistered it.
 remove_worktree() {
   local status=0
   git worktree remove "$1" || status=$?
@@ -36,8 +34,6 @@ remove_worktree() {
   echo "空のフォルダーが残りました。使っているプログラムを閉じてから削除してください: $1"
 }
 
-# bash reads a script while running it, and this file can be in the worktree
-# that is removed. A function is read to its end before it starts.
 main() {
   [ $# -eq 1 ] && [[ "$1" =~ ^[0-9]+$ ]] || fail "PR の番号を 1 つ指定してください: scripts/merge-pr.sh <PR番号>"
   local pr="$1" worktrees main_checkout current
@@ -67,7 +63,6 @@ main() {
 
   gh pr checks "$pr" --watch --fail-fast
 
-  # Checked after the wait, because files can change during it.
   require_clean "$main_checkout"
   [ -z "$worktree" ] || require_clean "$worktree"
 
@@ -76,8 +71,6 @@ main() {
   trap 'echo "merge-pr.sh: PR #$1 はマージ済みですが、後片付けに失敗しました" >&2' ERR
   git pull --ff-only origin main
   [ -z "$worktree" ] || remove_worktree "$worktree"
-  # A squash merge leaves the branch unmerged for "git branch -d". Both deletions
-  # name the merged commit, so a branch that moved meanwhile is kept.
   [ -z "$local_head" ] || git update-ref -d "refs/heads/$branch" "$head"
   git push --force-with-lease="refs/heads/$branch:$head" origin --delete "refs/heads/$branch"
 
