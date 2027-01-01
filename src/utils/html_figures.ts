@@ -58,7 +58,6 @@ const STRONG_PATTERN = new RegExp(STRONG, "is");
 const CAPTION_FORMATS: readonly (readonly [element: RegExp, delimiter: string])[] = [
   [new RegExp(STRONG, "gis"), "**"],
   [new RegExp(`<em(?:${S}[^>]*)?>(.*?)</em>`, "gis"), "*"],
-  // note.com's editor uses <s>; <del> and <strike> also mean strikethrough (Issue #420)
   [
     new RegExp(`<(?:s(?:${S}[^>]*)?>(.*?)</s|del(?:${S}[^>]*)?>(.*?)</del|strike(?:${S}[^>]*)?>(.*?)</strike)>`, "gis"),
     "~~",
@@ -75,7 +74,6 @@ function convertEmbed(source: string): string {
   if (code !== undefined) return `^${code}`;
   const [, symbol] = STOCK_US_URL_PATTERN.exec(url) ?? [];
   if (symbol !== undefined) return `$${symbol}`;
-  // markdownToHtml decodes a character reference in the line (Issue #262), but not "&copy=" without a semicolon
   return markdownUtils.unescapeAll(url) === url ? url : url.replaceAll("&", "&amp;");
 }
 
@@ -89,7 +87,6 @@ function convertAttachment(key: string, html: string): string {
   const { href, content } = ATTACHMENT_LINK_PATTERN.exec(html)?.groups ?? {};
   let link = "";
   if (href !== undefined && content !== undefined) {
-    // note.com's own HTML has the name in <strong>, followed by the size and other text
     const [, name = content] = STRONG_PATTERN.exec(content) ?? [];
     const lines = textInOneLine(name).split(TEXT_LINE_BREAK_PATTERN);
     if (lines.at(-1) === "") lines.pop();
@@ -124,20 +121,16 @@ function convertQuoteBody(body: string, figcaption: string, blocks: ConvertedBlo
     position = end;
   }
   pieces.push(...splitPieces(body.slice(position)).map((html) => ({ html, isNested: false })));
-  // Pieces without content are left out, so the citation follows the last one with content
   const filled = pieces.filter(({ html }) => hasContent(html));
   if (filled.length === 0) return figcaption === "" ? "" : citedParagraphToMarkdown("", figcaption);
-  return (
-    filled
-      .map(({ html, isNested }, index) => {
-        const citation = index === filled.length - 1 ? figcaption : "";
-        return isNested
-          ? quoteLines(convertQuoteBody(html, citation, blocks))
-          : convertQuotePiece(html, citation, blocks);
-      })
-      // An empty quote line separates the paragraphs (Issue #409)
-      .join("\n\n")
-  );
+  return filled
+    .map(({ html, isNested }, index) => {
+      const citation = index === filled.length - 1 ? figcaption : "";
+      return isNested
+        ? quoteLines(convertQuoteBody(html, citation, blocks))
+        : convertQuotePiece(html, citation, blocks);
+    })
+    .join("\n\n");
 }
 
 /** Converts a quote with its citation, its code blocks and figures taken from the converted blocks. */
@@ -209,7 +202,6 @@ function convertFigure(figure: Attributes, content: string, blocks: ConvertedBlo
   const key = figure.get("embedded-content-key") ?? "";
   if (service === "attachment" && key !== "") return convertAttachment(key, restoreInLine(content, blocks));
   const source = figure.get("data-src") ?? "";
-  // What an embed's figure holds is made by note.com from the URL
   if (source !== "" && (service !== undefined || trim(content) === "")) return convertEmbed(source);
   const quote = QUOTE_CONTENT_PATTERN.exec(content)?.groups;
   if (quote !== undefined) return convertQuote(quote.body ?? "", restoreInLine(quote.caption ?? "", blocks), blocks);
@@ -255,7 +247,6 @@ export function convertFigures(html: string, blocks: ConvertedBlocks): string {
     const figure = attributesOf(attributes);
     const markdown = convertFigure(figure, content, blocks);
     if (markdown !== null) return blocks.add(markdown);
-    // An image in a paragraph is converted with the paragraph
     const outside = replaceParagraphElements(content, (paragraph) => paragraph.replace(IMAGE_TAGS_PATTERN, ""));
     if (EMBED_ATTRIBUTES.some((name) => figure.has(name)) || MEDIA_PATTERN.test(outside)) {
       return blocks.add(figureLine(html.slice(start, end), blocks));

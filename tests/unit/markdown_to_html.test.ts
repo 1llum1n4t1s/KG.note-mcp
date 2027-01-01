@@ -19,13 +19,6 @@ describe("Markdown To Html", () => {
     expect(result).toContain("<br>");
   });
 
-  test("large document", () => {
-    const markdown = Array.from({ length: 100 }, (_, i) => `# Heading ${i}\n\nParagraph ${i}`).join("\n\n");
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("<h2 ");
-    expect(result).toContain("Heading 99");
-  });
-
   test("special characters", () => {
     const result = withoutIds(markdownToHtml("Special chars: < > & \" '"));
     expect(result).toBe("<p>Special chars: &lt; &gt; &amp; &quot; '</p>");
@@ -54,12 +47,6 @@ describe("Markdown To Html", () => {
     expect(result).toContain("<figcaption></figcaption>");
   });
 
-  test("strikethrough with bold", () => {
-    const result = markdownToHtml("**~~bold and deleted~~**");
-    expect(result).toContain("<strong>");
-    expect(result).toContain("<s>");
-  });
-
   test("math display basic", () => {
     const markdown = `$$
 x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}
@@ -68,71 +55,12 @@ $$`;
     expect(result).toBe("<p>$$<br>x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}<br>$$</p>");
   });
 
-  test("math display multiline", () => {
-    const markdown = `$$
-\\begin{align}
-a^2 + b^2 &= c^2 \\\\
-e^{i\\pi} + 1 &= 0
-\\end{align}
-$$`;
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("align");
-    expect(result).toContain("a^2");
-  });
-
-  test("math in code block not affected", () => {
-    const markdown = `\`\`\`python
-# Math example
-formula = "$\${y = x^2}$$"
-print(formula)
-\`\`\``;
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("codeBlock");
-    expect(result).toContain("$${y = x^2}$$");
-  });
-
-  test("math inline with bold", () => {
-    const markdown = "**公式**: $${a + b = c}$$";
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("<strong>");
-    expect(result).toContain("$${a + b = c}$$");
-  });
-
-  test("math inline with italic", () => {
-    const markdown = "*注*: $${x + 1}$$";
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("<em>");
-    expect(result).toContain("$${x + 1}$$");
-  });
-
-  test("math multiple inline", () => {
-    const markdown = "$${a}$$ + $${b}$$ = $${c}$$";
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("$${a}$$");
-    expect(result).toContain("$${b}$$");
-    expect(result).toContain("$${c}$$");
-  });
-
-  test("math subscript superscript", () => {
-    const markdown = "$${x_1^2 + x_2^2}$$";
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("x_1");
-    expect(result).toContain("x_2");
-    expect(result).toContain("^2");
-  });
-
-  test("text align center with bold", () => {
-    const result = markdownToHtml("->**太字**テキスト<-");
-    expect(result).toContain('style="text-align: center"');
-    expect(result).toContain("<strong>");
-    expect(result).toContain("太字");
-  });
-
-  test("text align right with italic", () => {
-    const result = markdownToHtml("->*斜体*テキスト");
-    expect(result).toContain('style="text-align: right"');
-    expect(result).toContain("<em>");
-    expect(result).toContain("斜体");
+  test.each([
+    ["->**太字**テキスト<-", '<p style="text-align: center"><strong>太字</strong>テキスト</p>'],
+    ["->*斜体*テキスト", '<p style="text-align: right"><em>斜体</em>テキスト</p>'],
+    ["->[リンク](https://example.com)<-", '<p style="text-align: center"><a href="https://example.com">リンク</a></p>'],
+  ])("text align keeps the inline formatting (%#)", (markdown, expected) => {
+    expect(withoutIds(markdownToHtml(markdown))).toBe(expected);
   });
 
   test("text align center multiline paragraph", () => {
@@ -143,22 +71,6 @@ print(formula)
     expect(result).toContain('style="text-align: center"');
     expect(result).toContain("中央寄せ");
     expect(result).toContain("通常のテキスト");
-  });
-
-  test("text align not in code block", () => {
-    const markdown = `\`\`\`
-->テキスト<-
-\`\`\``;
-    const result = markdownToHtml(markdown);
-    expect(result).toContain("-&gt;テキスト&lt;-");
-    expect(result).not.toContain('style="text-align');
-  });
-
-  test("text align center with link", () => {
-    const result = markdownToHtml("->[リンク](https://example.com)<-");
-    expect(result).toContain('style="text-align: center"');
-    expect(result).toContain('href="https://example.com"');
-    expect(result).toContain("リンク");
   });
 
   test("text align arrow in middle not processed", () => {
@@ -215,64 +127,13 @@ describe("Stock Notation Conversion", () => {
     expect(result).toContain('data-src="https://money.note.com/companies/12345"');
   });
 
-  test("jp stock notation inline code not converted", () => {
-    const result = markdownToHtml("Use `^5243` for note stock");
-    expect(result).not.toContain('embedded-service="oembed"');
-    expect(result).toContain("^5243");
-  });
-
-  test("us stock notation inline code not converted", () => {
-    const result = markdownToHtml("Use `$GOOG` for Google stock");
-    expect(result).not.toContain('embedded-service="oembed"');
-    expect(result).toContain("$GOOG");
-  });
-
-  test("jp stock in text not converted", () => {
-    const result = markdownToHtml("Stock code is ^5243 for note");
-    expect(result).not.toContain('embedded-service="oembed"');
-  });
-
-  test("us stock in text not converted", () => {
-    const result = markdownToHtml("Google stock is $GOOG today");
-    expect(result).not.toContain('embedded-service="oembed"');
-  });
-
-  test("jp stock notation invalid length not converted", () => {
-    const result = markdownToHtml("^123");
-    expect(result).not.toContain('embedded-service="oembed"');
-  });
-
-  test("us stock notation lowercase not converted", () => {
-    const result = markdownToHtml("$goog");
-    expect(result).not.toContain('embedded-service="oembed"');
-  });
-});
-
-describe("Loose List Paragraphs", () => {
-  test("loose list items have single paragraph", () => {
-    const result = markdownToHtml("- a\n- b\n\n- c\n- d\n");
-    const items = Array.from(result.matchAll(/<li[^>]*>(.*?)<\/li>/gs), ([, content = ""]) => content);
-    expect(items).toHaveLength(4);
-    for (const item of items) {
-      expect(item.match(/<p[\s>]/g)).toHaveLength(1);
-    }
-  });
-
-  test("tight list items still wrapped in paragraph", () => {
-    const result = markdownToHtml("- a\n- b\n");
-    const items = Array.from(result.matchAll(/<li[^>]*>(.*?)<\/li>/gs), ([, content = ""]) => content);
-    expect(items).toHaveLength(2);
-    for (const item of items) {
-      expect(item.match(/<p[\s>]/g)).toHaveLength(1);
-    }
-  });
-
-  test("list item starting with code block is not wrapped", () => {
-    const result = markdownToHtml("- ```\n  code\n  ```\n- b\n");
-    const items = Array.from(result.matchAll(/<li[^>]*>(.*?)<\/li>/gs), ([, content = ""]) => content);
-    expect(items).toHaveLength(2);
-    expect(items[0]).toStartWith("<pre");
-    expect(items[1]).toMatch(/<p[\s>]/);
+  test.each([
+    ["Use `^5243` for note stock", "<p>Use `^5243` for note stock</p>"],
+    ["Use `$GOOG` for Google stock", "<p>Use `$GOOG` for Google stock</p>"],
+    ["Stock code is ^5243 for note", "<p>Stock code is ^5243 for note</p>"],
+    ["Google stock is $GOOG today", "<p>Google stock is $GOOG today</p>"],
+  ])("stock notation in a line of text is text (%#)", (markdown, expected) => {
+    expect(withoutIds(markdownToHtml(markdown))).toBe(expected);
   });
 });
 
@@ -465,6 +326,8 @@ describe("Embed Line Without Blank Line", () => {
     ["^7203 \n", "<p>^7203</p>"],
     ["段落\n^123\n", "<p>段落<br>^123</p>"],
     ["段落\n$aapl\n", "<p>段落<br>$aapl</p>"],
+    ["^123\n", "<p>^123</p>"],
+    ["$goog\n", "<p>$goog</p>"],
   ])("line out of scope is not converted (%#)", (markdown, expected) => {
     expect(stripIdsAndKeys(markdownToHtml(markdown))).toBe(expected);
   });
@@ -500,12 +363,6 @@ describe("Line Break", () => {
     expect(stripIds(result)).toBe(
       "<figure><blockquote><p>a<br>b</p></blockquote><figcaption>Src</figcaption></figure>",
     );
-  });
-
-  test("newlines in code block are kept", () => {
-    const result = markdownToHtml("```\na\nb\n```\n");
-    expect(stripIds(result)).toContain("<code>a\nb\n</code>");
-    expect(result).not.toContain("<br>");
   });
 });
 

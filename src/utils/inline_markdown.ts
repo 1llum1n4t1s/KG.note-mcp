@@ -104,7 +104,6 @@ function codeSpan(text: string): string {
   let length = 1;
   while (runs.has(length)) length++;
   const fence = "`".repeat(length);
-  // One space on each side is dropped again when the text is read
   const isPadded = text.startsWith("`") || text.endsWith("`") || (text.startsWith(" ") && text.endsWith(" "));
   const padding = isPadded ? " " : "";
   return fence + padding + text + padding + fence;
@@ -289,7 +288,6 @@ class Block {
   #writeBlock(plain: PlainChoices): string {
     const forms = this.#formsOf(plain);
     if (this.#context.isSingleLine) return forms.join("");
-    // A line that starts with a tag standing for formatting, not for text, is not escaped
     let current = { text: "", startsWithTag: false };
     const lines = [current];
     for (const [index, form] of forms.entries()) {
@@ -304,7 +302,6 @@ class Block {
     }
     return lines
       .map(({ text, startsWithTag }, index) => {
-        // Later lines continue the paragraph, which such an HTML block cannot interrupt
         const line = index > 0 ? text : text.replace(LONE_LINE_BREAK_PATTERN, referToSpace);
         return startsWithTag ? line : escapeBlockStart(line, this.#context === PARAGRAPH);
       })
@@ -375,7 +372,6 @@ class Block {
       }
       if (group.length > 1) {
         const half = Math.floor(group.length / 2);
-        // With the later half accepted, the earlier half is the rest of the rejected group and need not be read again
         const isLaterAccepted = accept(group.slice(half));
         accept(group.slice(0, half), isLaterAccepted);
       }
@@ -406,7 +402,6 @@ class Block {
       start,
       end,
       (plain) => this.#formsOf(plain, start, end).join(""),
-      // Inline parsing would accept the blank line of two line breaks, which ends the block
       (markdown) => (markdown.includes("\n\n") ? "" : parser.renderInline(markdown)),
     );
   }
@@ -417,7 +412,6 @@ class Block {
    */
   #findDivision(start: number, end: number): number {
     const center = Math.floor((start + end) / 2);
-    // A quiet place near an end would not shorten the block
     const quarter = Math.floor((end - start) / 4);
     const isGood = (place: number): boolean =>
       start + quarter <= place && place < end - quarter && this.#isQuiet(place - 1) && this.#isQuiet(place);

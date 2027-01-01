@@ -10,14 +10,16 @@ import { trim, UNICODE_SPACE_CLASS } from "./whitespace.ts";
 const S = UNICODE_SPACE_CLASS;
 
 /** note.com's drafts keep the attributes `markdownToHtml` gives `<code>` (Issue #467). */
-const CODE_BLOCK_PATTERN = new RegExp(`<pre[^>]*><code(?:${S}[^>]*)?>(.*?)</code></pre>`, "gis");
+const CODE_BLOCK_PATTERN = new RegExp(`<pre[^>]*><code(?:${S}[^>]*)?>(.*?)</code${S}*></pre${S}*>`, "gis");
 /** Some bodies on note.com have a code block without `<code>`. */
-const PRE_ONLY_PATTERN = new RegExp(`<pre[^>]*>(?!<code(?:${S}|>))(.*?)</pre>`, "gis");
+const PRE_ONLY_PATTERN = new RegExp(`<pre[^>]*>(?!<code(?:${S}|>))(.*?)</pre${S}*>`, "gis");
 const MIN_FENCE_LENGTH = 3;
 const TAG_OR_COMMENT_PATTERN = new RegExp(
   `<(?:!--(?:-?>|.*?--!?>)|/?[a-z](?:=${S}*(?:"[^"]*"?|'[^']*'?)|[^<>])*>?)`,
   "gis",
 );
+/** The start of a closing tag; what is after its name has no meaning. */
+const CLOSING_TAG_NAME_PATTERN = new RegExp(`^</[a-z][a-z0-9-]*(?=${S}|[/>])`, "i");
 /** The forms of a table of contents. note.com stores it as an empty custom element (Issue #295). */
 const TABLE_OF_CONTENTS_PATTERNS: readonly RegExp[] = [
   /<[^>]*class="[^"]*TableOfContents[^"]*"[^>]*>.*?<\/(?:div|section|nav)>/gis,
@@ -34,7 +36,6 @@ function convertCodeBlock(html: string): string {
   const code = decodeReferences(html);
   const longest = (code.match(/`+/g) ?? []).reduce((length, run) => Math.max(length, run.length), 0);
   const fence = "`".repeat(Math.max(MIN_FENCE_LENGTH, longest + 1));
-  // The closing fence needs a line of its own
   const end = code === "" || code.endsWith("\n") ? "" : "\n";
   return `${fence}\n${code}${end}${fence}`;
 }
@@ -48,6 +49,8 @@ function convertCodeBlock(html: string): string {
 function cleanTag(tag: string): string {
   if (tag.startsWith("<!--")) return "";
   if (!tag.endsWith(">")) return tag;
+  const closingName = CLOSING_TAG_NAME_PATTERN.exec(tag)?.[0];
+  if (closingName !== undefined) return `${closingName}>`;
   return `<${tag.slice(1, -1).replaceAll("<", "&lt;").replaceAll(">", "&gt;")}>`;
 }
 
@@ -65,10 +68,8 @@ export function htmlToMarkdown(html: string): string {
   for (const pattern of TABLE_OF_CONTENTS_PATTERNS) {
     content = content.replace(pattern, (element) => blocks.add("[TOC]", element));
   }
-  // The figures first, the inner ones before the outer, so that a quote keeps the images in it
   content = wrapOutsideText(separateBlocks(convertFigures(content, blocks), blocks));
   content = convertOutsideLists(convertLists(content, blocks), blocks);
-  // Decoded after the tags are stripped, which keeps a tag written as text; the blank lines of code are kept too
   const markdown = trim(decodeReferences(content).replace(BLANK_LINES_PATTERN, "\n\n"));
   return restoreMarks(blocks.restore(markdown));
 }

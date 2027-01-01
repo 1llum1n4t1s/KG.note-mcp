@@ -40,7 +40,6 @@ function joinTextLines(html: string): string {
     const spaces = gap.split(INLINE_TAG_PATTERN);
     if (!spaces.some((text) => LINE_BREAK_PATTERN.test(text))) return match;
     const tags = gap.match(INLINE_TAG_PATTERN) ?? [];
-    // At an end of a line the space is outside the inline tags, where it is dropped
     const inside = end === undefined ? spaces.findIndex((text) => text !== "") : tags.length;
     const position = start === undefined ? inside : 0;
     return `${start ?? ""}${tags.slice(0, position).join("")} ${tags.slice(position).join("")}`;

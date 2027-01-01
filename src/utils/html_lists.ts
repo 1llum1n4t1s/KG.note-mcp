@@ -14,7 +14,8 @@ import { LIST_ITEM, THEMATIC_BREAK_PATTERN } from "./inline_markdown.ts";
 import { stripSpace, trim, trimEnd, UNICODE_SPACE_CLASS } from "./whitespace.ts";
 
 const LONE_IMAGE_PATTERN = new RegExp(`^${IMAGE_TAG}$`, "i");
-const LIST_OPENING_TAG_PATTERN = new RegExp(`<(?:ul|ol)(?:${UNICODE_SPACE_CLASS}|>)`, "gi");
+/** The tags that tell where the items of a list start. */
+const LIST_PART_TAG_PATTERN = new RegExp(`<(?<close>/?)(?<name>ul|ol|li)(?=${UNICODE_SPACE_CLASS}|[/>])[^>]*>`, "gi");
 /** A newline before a line that is not empty. */
 const LINE_START_PATTERN = /\n(?!\n)/g;
 /** CommonMark reads a number of up to nine digits. */
@@ -89,7 +90,6 @@ function textPieces(html: string, blocks: ConvertedBlocks): ItemPiece[] {
       return [{ markdown: piece, kind: isText ? "textBlock" : "figure" }];
     }
     const markdown = inlineToEscapedMarkdown(piece, LIST_ITEM);
-    // note.com may store the text without a <p> (<li>text<p></p>, Issue #295), so an empty paragraph is not the text
     if (markdown === "") return [];
     return [{ markdown, kind: "paragraph", isLoneImage: LONE_IMAGE_PATTERN.test(trim(piece)) }];
   });
@@ -119,7 +119,6 @@ function joinPieces(pieces: readonly ItemPiece[], isTight: boolean): string {
   let previous: ItemPiece | undefined;
   for (const piece of pieces) {
     if (previous !== undefined && content !== "") {
-      // An attachment's line of HTML ends at a blank line only
       const canFollow =
         previous.kind !== "figure" &&
         piece.needsBlankLine !== true &&
@@ -133,6 +132,26 @@ function joinPieces(pieces: readonly ItemPiece[], isTight: boolean): string {
 }
 
 /**
+ * Splits the content of a list at the start tags of its own items. `</li>` is not looked at, as HTML lets it be left out;
+ * what is before the first item is one of its own, and what is outside an item continues the one before it.
+ */
+function itemContents(html: string): string[] {
+  const contents: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (const match of html.matchAll(LIST_PART_TAG_PATTERN)) {
+    const { close, name = "" } = match.groups ?? {};
+    if (name.toLowerCase() !== "li") {
+      depth = Math.max(0, depth + (close === "" ? 1 : -1));
+    } else if (close === "" && depth === 0) {
+      contents.push(html.slice(start, match.index));
+      start = match.index + match[0].length;
+    }
+  }
+  return [...contents, html.slice(start)];
+}
+
+/**
  * Converts a list with the lists in it.
  *
  * An item's later lines, paragraphs and nested lists are indented to the column of its content, the width of its
@@ -143,7 +162,7 @@ function joinPieces(pieces: readonly ItemPiece[], isTight: boolean): string {
  * where possible (Issue #467).
  */
 function convertList(list: FoundElement, symbol: ListSymbol, first: number, blocks: ConvertedBlocks): string {
-  const items = findElements(list.content, "li").map(({ content }) => itemPieces(content, blocks));
+  const items = itemContents(list.content).map((content) => itemPieces(content, blocks));
   const isLoose = items.flat().some((piece) => piece.kind === "figure");
   const isTight = !isLoose && items.flat().some((piece) => piece.isLoneImage === true);
   const lines: string[] = [];
@@ -153,15 +172,10 @@ function convertList(list: FoundElement, symbol: ListSymbol, first: number, bloc
     const number = Math.min(first + lines.length, MAX_LIST_NUMBER);
     const marker = symbol === "." || symbol === ")" ? `${number}${symbol} ` : `${symbol} `;
     const [firstLine = ""] = text.split("\n", 1);
-    // "**" is no block on its own, but "* **" is a thematic break (Issue #331)
     const backslash = THEMATIC_BREAK_PATTERN.test(marker + decodeReferences(firstLine)) ? "\\" : "";
     lines.push(marker + backslash + text.replace(LINE_START_PATTERN, `\n${" ".repeat(marker.length)}`));
   }
   return `${lines.join(isLoose ? "\n\n" : "\n")}\n`;
-}
-
-function countLists(html: string): number {
-  return html.match(LIST_OPENING_TAG_PATTERN)?.length ?? 0;
 }
 
 /** Makes the error of a part of the HTML that cannot be converted. */
@@ -178,32 +192,22 @@ export function conversionError(problem: string, html: string, index: number): N
 /**
  * Converts all lists of an HTML text, whose other blocks are converted later.
  *
- * @throws NoteAPIError CONVERSION_FAILED if lists are left that the conversion cannot reduce. There is no limit on their
- *   number, which silently dropped the later ones (Issue #282).
+ * The lists are found once: a list found after another one was converted could hold its Markdown. There is no limit on
+ * their number, which silently dropped the later ones (Issue #282).
  */
 export function convertLists(html: string, blocks: ConvertedBlocks): string {
-  let result = html;
-  // The last list with any item, and where its Markdown ends
+  let result = "";
+  let position = 0;
   let previousSymbol: ListSymbol | null = null;
-  let previousEnd = 0;
-  for (;;) {
-    const [list] = findLists(result);
-    if (list === undefined) return result;
-    const before = countLists(result);
-    // Converted rather than compared with "": an empty paragraph between two lists is dropped later, which makes them
-    // adjacent (Issue #331)
-    const isAdjacent = trim(convertOutsideLists(result.slice(previousEnd, list.start), blocks)) === "";
-    const symbol = chooseSymbol(list.isOrdered, isAdjacent ? previousSymbol : null);
+  for (const list of findLists(html)) {
+    const text = html.slice(position, list.start);
+    if (previousSymbol !== null && trim(convertOutsideLists(text, blocks)) !== "") previousSymbol = null;
+    const symbol = chooseSymbol(list.isOrdered, previousSymbol);
     const content = keepInnerBlocks(list.content, blocks);
-    // Without the blank line the next block is read as a lazy continuation of the last item (Issue #328)
-    const markdown = `\n\n${convertList({ ...list, content }, symbol, firstNumber(result, list), blocks)}\n`;
-    result = result.slice(0, list.start) + markdown + result.slice(list.end);
-    if (stripSpace(markdown) !== "") {
-      previousSymbol = symbol;
-      previousEnd = list.start + markdown.length;
-    }
-    if (countLists(result) >= before) {
-      throw conversionError("リストの変換が進みません", result, Math.max(result.search(LIST_OPENING_TAG_PATTERN), 0));
-    }
+    const markdown = `\n\n${convertList({ ...list, content }, symbol, firstNumber(html, list), blocks)}\n`;
+    result += text + markdown;
+    position = list.end;
+    if (stripSpace(markdown) !== "") previousSymbol = symbol;
   }
+  return result + html.slice(position);
 }

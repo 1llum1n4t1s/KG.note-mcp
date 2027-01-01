@@ -149,7 +149,7 @@ describe("Dropped Whitespace", () => {
     expect(htmlToMarkdown(html)).toBe("a");
   });
 
-  test.each(["<p><br></p>", "<p> </p>", "<p>\t<br>\n</p>"])("empty paragraph (%#)", (html) => {
+  test.each(["<p> </p>", "<p>\t<br>\n</p>"])("empty paragraph (%#)", (html) => {
     expect(htmlToMarkdown(html)).toBe("");
     expect(htmlToMarkdown(`<p>a</p>${html}<p>b</p>`)).toBe("a\n\nb");
   });

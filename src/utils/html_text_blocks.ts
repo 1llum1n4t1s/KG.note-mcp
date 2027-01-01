@@ -95,7 +95,6 @@ function convertAlignedParagraph(alignment: string, html: string, blocks: Conver
   const context = ALIGNMENTS.get(alignment.toLowerCase()) ?? PARAGRAPH;
   return convertOuterOneLineBlock(joinBlocks(html), blocks, (text) => {
     const markdown = inlineToEscapedMarkdown(text, context);
-    // An empty paragraph is dropped; "-><-" would be read as the text "<-"
     return markdown === "" ? "" : context.prefix + markdown + (context.suffix ?? "");
   });
 }

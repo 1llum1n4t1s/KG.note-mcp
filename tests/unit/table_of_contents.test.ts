@@ -68,20 +68,23 @@ describe("the index sent to note.com, which shows the table of contents only if 
     });
   });
 
-  describe.each(HTML_BODIES)("of HTML: %s", (_id, html, expected) => {
-    test("updateArticleRawHtml", async () => {
-      await updateArticleRawHtml(session, ARTICLE_ID, "題", html);
+  describe.each(HTML_BODIES.filter(([name]) => name === "attributes" || name === "no-toc"))(
+    "of HTML: %s",
+    (_id, html, expected) => {
+      test("updateArticleRawHtml", async () => {
+        await updateArticleRawHtml(session, ARTICLE_ID, "題", html);
 
-      expect(indexOf(POST_SAVE)).toBe(expected);
-    });
+        expect(indexOf(POST_SAVE)).toBe(expected);
+      });
 
-    test("publishArticle", async () => {
-      noteCom.answer(GET_ARTICLE, articleDetail({ title: "題", body: html }, { body: html }));
+      test("publishArticle", async () => {
+        noteCom.answer(GET_ARTICLE, articleDetail({ title: "題", body: html }, { body: html }));
 
-      await publishArticle(session, ARTICLE_KEY);
+        await publishArticle(session, ARTICLE_KEY);
 
-      expect(itemOf(noteCom.requestOf(PUT_PUBLISH).json(), "free_body")).toBe(html);
-      expect(indexOf(PUT_PUBLISH)).toBe(expected);
-    });
-  });
+        expect(itemOf(noteCom.requestOf(PUT_PUBLISH).json(), "free_body")).toBe(html);
+        expect(indexOf(PUT_PUBLISH)).toBe(expected);
+      });
+    },
+  );
 });

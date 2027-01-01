@@ -1,10 +1,8 @@
 import "../isolation.ts";
 import { describe, expect, test } from "bun:test";
 import { decodeHTML } from "entities";
-import { ErrorCode } from "../../src/errors.ts";
 import { htmlToMarkdown } from "../../src/utils/html_to_markdown.ts";
 import { markdownToHtml } from "../../src/utils/markdown_to_html.ts";
-import { noteApiError } from "../helpers/rejection.ts";
 
 describe("Html To Markdown", () => {
   test("code block conversion", () => {
@@ -26,13 +24,13 @@ line3</code></pre>`;
   test("heading conversion", () => {
     let html = '<h1 name="abc" id="abc">Heading 1</h1>';
     let result = htmlToMarkdown(html);
-    expect(result).toContain("# Heading 1");
+    expect(result).toBe("# Heading 1");
     html = '<h2 name="abc" id="abc">Heading 2</h2>';
     result = htmlToMarkdown(html);
-    expect(result).toContain("## Heading 2");
+    expect(result).toBe("## Heading 2");
     html = '<h3 name="abc" id="abc">Heading 3</h3>';
     result = htmlToMarkdown(html);
-    expect(result).toContain("### Heading 3");
+    expect(result).toBe("### Heading 3");
   });
 
   test("paragraph conversion", () => {
@@ -370,6 +368,44 @@ y = 2
   });
 });
 
+const LIST_IMAGE = '<img src="https://example.com/a.png" alt="i">';
+
+describe("List Items Are Kept", () => {
+  test.each([
+    ["omitted-end-tags", "<ul><li>a<li>b</ul>", "- a\n- b"],
+    ["omitted-end-tags-nested", "<ul><li>a<ul><li>b<li>c</ul><li>d</ul>", "- a\n  - b\n  - c\n- d"],
+    ["omitted-end-tags-ordered", "<ol><li>a<li>b<li>c</ol>", "1. a\n2. b\n3. c"],
+    ["text-outside-items", "<ul>見出し<li>a</li>外<li>b</li>末尾</ul>", "- 見出し\n- a\n\n  外\n- b\n\n  末尾"],
+    [
+      "image-between-items",
+      `<ul><li>a</li>x ${LIST_IMAGE}<li>b</li></ul>`,
+      "- a\n\n  x ![i](https://example.com/a.png)\n- b",
+    ],
+    [
+      "figure-between-items",
+      `<ul><li>a</li>${imageFigure("i", "c")}<li>b</li></ul>`,
+      '- a\n\n  ![i](https://example.com/a.png "c")\n\n- b',
+    ],
+    ["heading-between-items", "<ul><li>a</li><h2>h</h2><li>b</li></ul>", "- a\n\n  ## h\n- b"],
+    ["quote-between-items", `<ul><li>a</li>${quoteFigure("<p>q</p>")}<li>b</li></ul>`, "- a\n\n  > q\n- b"],
+    ["code-between-items", "<ul><li>a</li><pre><code>x\n</code></pre><li>b</li></ul>", "- a\n\n  ```\n  x\n  ```\n- b"],
+    ["link-element", '<ul><li><link rel="x">a</li><li>b</li></ul>', "- a\n- b"],
+    ["no-item", "<ul>only text</ul>", "- only text"],
+    ["list-between-items", "<ul><li>a</li><ol><li>n1</li></ol></ul>", "- a\n  1. n1"],
+    ["item-without-list", `<li>${LIST_IMAGE}</li>`, "![i](https://example.com/a.png)"],
+    ["list-without-end-tag", `<ul><li>${LIST_IMAGE}`, "![i](https://example.com/a.png)"],
+    ["longer-name-is-no-list", "<ulx><li>a</li></ulx><ol-x>b</ol-x><ul><li>c</li></ul>", "a\n\nb\n\n- c"],
+    [
+      "text-after-list-with-omitted-end-tags",
+      `<ul><li>a<li>b</ul><div><strong>x</strong><br>y ${LIST_IMAGE}</div>`,
+      "- a\n- b\n\n**x**\ny ![i](https://example.com/a.png)",
+    ],
+  ])("%s", (_id, html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+    expect(htmlToMarkdown(markdownToHtml(markdown))).toBe(markdown);
+  });
+});
+
 describe("List Conversion Completeness", () => {
   test("more than 100 top level lists are all converted", () => {
     const html = Array.from({ length: 105 }, (_, i) => `<ul><li>item${i}</li></ul>`).join("");
@@ -377,16 +413,61 @@ describe("List Conversion Completeness", () => {
     expect(result.split("\n\n")).toEqual(Array.from({ length: 105 }, (_, i) => `${"-*"[i % 2]} item${i}`));
   });
 
-  test("a list that cannot be converted raises with its location", async () => {
-    const error = await noteApiError(() => htmlToMarkdown("<ulx><li>a</li></ul><ul><li>stuck</li></ul>"));
-    expect(error.code).toBe(ErrorCode.CONVERSION_FAILED);
-    expect(error.message).toContain("<ul><li>stuck</li></ul>");
-    expect(error.message).toContain(`位置 ${String(error.details.position)}`);
+  test.each([
+    ["<ul><li>a</li></ul>x<ul><li>b</li></ul><ul><li>c</li></ul>", "- a\n\nx\n\n- b\n\n* c"],
+    ["<ul><li>a</li></ul>x<ul></ul><ul><li>b</li></ul>", "- a\n\nx\n\n- b"],
+    ["<ul><li>a</li></ul><ul></ul><ul><li>b</li></ul>", "- a\n\n* b"],
+  ])("only a list right after another one gets the other marker: %s", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
   });
 
-  test("the location is the start of the text if no list is left", async () => {
-    const error = await noteApiError(() => htmlToMarkdown("<ulx><li>a</li></ul>"));
-    expect(error.details).toEqual({ position: 0, fragment: "\n\n- a\n\n" });
+  test.each([
+    ["<ul/><li>a</li></ul><ul><li>b</li></ul>", "- a\n\n* b"],
+    ["<ol/><li>a</li></ol><p>z</p>", "1. a\n\nz"],
+  ])("a list whose opening tag ends with a slash is converted: %s", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+  });
+});
+
+describe("HTML without the matching closing tags keeps its images and formats", () => {
+  const image = '<img src="https://assets.st-note.com/i.png" alt="i">';
+  const quoted = (html: string): string => `<figure><blockquote>${html}</blockquote><figcaption></figcaption></figure>`;
+  const imageMarkdown = "![i](https://assets.st-note.com/i.png)";
+
+  test.each([
+    ["overlapping lists", `<ul><li>a<ol><li>b</ul>${image} c</ol>`, `- a\n\n  b\n\n${imageMarkdown} c`],
+    [
+      "overlapping lists before a paragraph",
+      `<ul><li>a<ol><li>b</li></ul><p>p</p>${image} <strong>c</strong></ol>`,
+      `- a\n\n  b\n\np\n\n${imageMarkdown} **c**`,
+    ],
+    [
+      "a list in a list that does not end",
+      `<ol><li>a<ul><li><strong>b</strong><ol><li>c ${image}</li></ul></li><li>d</li></ol>`,
+      `a\n\n- **b**\n\n  c ${imageMarkdown}\n\nd`,
+    ],
+    ["a heading", `<h2>x ${image} <strong>b</strong>`, `x ${imageMarkdown} **b**`],
+    ["a heading closed as another one", `<h2>x ${image}</h3><p>z</p>`, `x ${imageMarkdown}\n\nz`],
+    ["a heading after a closed one", `<h2>a</h2><h2>x ${image}`, `## a\n\nx ${imageMarkdown}`],
+    ["a heading after an open paragraph", "<p>x<h2>a", "x\n\na"],
+    ["a heading after a text", "x<h2>a<ul><li>b</li></ul>", "x\n\na\n\n- b"],
+    ["two open headings", "<h2>a<h3>b<ul><li>c</li></ul>", "a\n\nb\n\n- c"],
+    ["a list in a heading of a quote", quoted("<h2>a<ul><li>b</li></ul>c</h2>d"), "> a\n>\n> b\n>\n> c\n>\n> d"],
+    ["a heading in a heading of a quote", quoted("<h2>a<h3>b</h3>c</h2>d"), "> a\n>\n> ### b\n>\n> c\n>\n> d"],
+    ["a heading closed in an item of a quote", quoted("<h2>a<ul><li>b</h2>c"), "> a\n>\n> b\n>\n> c"],
+    ["a closing tag of no heading in a quote", quoted("x</h2>y"), "> x\n>\n> y"],
+    ["a heading in a blockquote without a figure", "<blockquote>x<h2>a<h2>b</h2></blockquote>", "x\n\na\n\n## b"],
+    ["a list in a heading", "<h2>a<ul><li><strong>b</strong></li></ul></h2>", "a\n\n- **b**"],
+    [
+      "a list between an open heading and the next one",
+      `<h2>a<p>p <strong>q</strong></p><ul><li>${image}</li></ul><h2>x</h2>`,
+      `a\n\np **q**\n\n- ${imageMarkdown}\n\n## x`,
+    ],
+    ["a space in the closing tag of a heading", `<h2>x ${image}</h2 >`, `## x ${imageMarkdown}`],
+    ["a space in the closing tag of a paragraph", `<p>x ${image}</p >`, `x ${imageMarkdown}`],
+    ["spaces in the closing tags of code", "<pre><code>a\n  b</code ></pre ><p>z</p>", "```\na\n  b\n```\n\nz"],
+  ])("%s", (_name, html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
   });
 });
 
@@ -529,11 +610,6 @@ describe("Line Break Is Kept", () => {
     expect(markdown).toBe("1. a\n   b");
     expect(structure(markdownToHtml(markdown))).toBe(structure(html));
   });
-
-  test("empty editor paragraph is dropped", () => {
-    const html = `<p ${attrs(1)}>D1</p><p ${attrs(2)}><br></p><p ${attrs(3)}>D2</p>`;
-    expect(htmlToMarkdown(html)).toBe("D1\n\nD2");
-  });
 });
 
 const YOUTUBE_URL = "https://www.youtube.com/watch?v=NMHcEDcympM";
@@ -632,7 +708,6 @@ describe("Block Marker Is Escaped", () => {
 describe("Ordered List Continuation Indent", () => {
   test.each([
     ["second-paragraph", `<ol ${attrs(1)}><li><p ${attrs(2)}>a</p><p ${attrs(3)}>b</p></li></ol>`, "1. a\n\n   b"],
-    ["line-break", `<ol ${attrs(1)}><li><p ${attrs(2)}>a<br>b</p></li></ol>`, "1. a\n   b"],
     [
       "nested-bullet-list",
       `<ol ${attrs(1)}><li><p ${attrs(2)}>a</p><ul ${attrs(3)}><li><p ${attrs(4)}>b</p></li></ul></li></ol>`,

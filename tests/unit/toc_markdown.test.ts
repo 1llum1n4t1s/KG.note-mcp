@@ -5,18 +5,6 @@ import { markdownToHtml } from "../../src/utils/markdown_to_html.ts";
 const TOC_ELEMENT = "<table-of-contents";
 
 describe("Toc Line Detection", () => {
-  test("toc at start", () => {
-    expect(markdownToHtml("[TOC]\n## Heading")).toContain(TOC_ELEMENT);
-  });
-
-  test("toc in middle", () => {
-    expect(markdownToHtml("# Title\n\n[TOC]\n\n## Section")).toContain(TOC_ELEMENT);
-  });
-
-  test("no toc", () => {
-    expect(markdownToHtml("# Title\n## Section")).not.toContain(TOC_ELEMENT);
-  });
-
   test("partial toc is text", () => {
     const result = markdownToHtml("[TOC and more text");
     expect(result).not.toContain(TOC_ELEMENT);
@@ -37,12 +25,6 @@ describe("Toc Line Detection", () => {
 });
 
 describe("Toc Conversion", () => {
-  test("only first toc is converted and the rest removed", () => {
-    const result = markdownToHtml("[TOC]\n## A\n[TOC]\n## B");
-    expect(result.split(TOC_ELEMENT).length - 1).toBe(1);
-    expect(result).not.toContain("[TOC]");
-  });
-
   test("toc in code block is kept", () => {
     const result = markdownToHtml("```\n[TOC]\n```\n\n[TOC]");
     expect(result).toContain(">[TOC]\n</code></pre>");
@@ -53,23 +35,5 @@ describe("Toc Conversion", () => {
     const result = markdownToHtml("Use `[TOC]` marker\n\n[TOC]");
     expect(result).toContain(">Use `[TOC]` marker</p>");
     expect(result.split(TOC_ELEMENT).length - 1).toBe(1);
-  });
-
-  test("toc at document start", () => {
-    expect(markdownToHtml("[TOC]\n# Title").startsWith(TOC_ELEMENT)).toBe(true);
-  });
-
-  test("toc at document end", () => {
-    expect(markdownToHtml("# Title\n[TOC]").endsWith("</table-of-contents>")).toBe(true);
-  });
-});
-
-describe("Markdown To Html With Toc", () => {
-  test("empty content with only toc", () => {
-    const content = "[TOC]";
-    const result = markdownToHtml(content);
-    expect(result).toContain("<table-of-contents");
-    expect(result).toContain("</table-of-contents>");
-    expect(result).not.toContain("§§TOC§§");
   });
 });

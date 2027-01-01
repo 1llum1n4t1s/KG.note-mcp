@@ -60,14 +60,16 @@ const LINKED_BLOCK_PATTERN = new RegExp(
  * are kept.
  */
 const PIECE_SPLIT_PATTERN = new RegExp(
-  `</?(?:li|ol|p|ul)(?=${S}|[/>])[^>]*>|${BLOCK_TAG}|(${placeholderSource()})`,
+  `</?(?:h[1-6]|li|ol|p|ul)(?=${S}|[/>])[^>]*>|${BLOCK_TAG}|(${placeholderSource()})`,
   "i",
 );
 /** The tags that are not part of a line of text, and the placeholders. */
 const BLOCK_SPLIT_PATTERN = new RegExp(`(${ANY_BLOCK_TAG}|${placeholderSource()})`, "i");
-/** The tags that end a paragraph; the text in `<p>`, headings and `<li>` is converted with them. */
+/** The tags that end a paragraph; the text in `<p>` and headings is converted with them. */
 const PARAGRAPH_END_PATTERN = new RegExp(`^<(/?)(p|h[1-6]|hr|li|ol|ul)(?=${S}|[/>])`, "i");
 const NO_TEXT_NAMES: ReadonlySet<string> = new Set(["hr", "li", "ol", "ul"]);
+/** The tags that tell whether a heading ends before the next heading or list. */
+const HEADING_PART_TAG_PATTERN = new RegExp(`<(?<close>/?)(?<name>h[1-6]|ol|ul)(?=${S}|[/>])[^>]*>`, "gi");
 
 /** Drops all tags. */
 export function withoutTags(html: string): string {
@@ -200,9 +202,36 @@ function spreadInlineElements(html: string): string {
     .join("");
 }
 
+/**
+ * Makes the headings that do not end before the next heading or list paragraphs: a heading that held a list would
+ * convert the Markdown of the list again, and one that held a heading would join their texts.
+ */
+function openHeadingsAsParagraphs(html: string): string {
+  const open: { start: number; end: number }[] = [];
+  let heading: { name: string; start: number; end: number } | null = null;
+  for (const match of html.matchAll(HEADING_PART_TAG_PATTERN)) {
+    const isClosing = match.groups?.close === "/";
+    const name = (match.groups?.name ?? "").toLowerCase();
+    if (isClosing) {
+      if (heading?.name === name) heading = null;
+      continue;
+    }
+    if (heading !== null) open.push(heading);
+    heading = name.startsWith("h") ? { name, start: match.index, end: match.index + match[0].length } : null;
+  }
+  if (heading !== null) open.push(heading);
+  let converted = "";
+  let position = 0;
+  for (const { start, end } of open) {
+    converted += `${html.slice(position, start)}<p>`;
+    position = end;
+  }
+  return converted + html.slice(position);
+}
+
 /** Makes each heading one line, and lets no inline element but the link of an image hold a block. */
 export function separateBlocks(html: string, blocks: ConvertedBlocks): string {
-  const separated = html
+  const separated = openHeadingsAsParagraphs(html)
     .replace(LINKED_BLOCK_PATTERN, (link, href: string, placeholder: string) => {
       const markdown = blocks.markdownOf(placeholder);
       if (markdown?.startsWith("![") !== true) return link;
@@ -217,15 +246,16 @@ export function separateBlocks(html: string, blocks: ConvertedBlocks): string {
 }
 
 /**
- * Puts the text and images outside paragraphs, headings and list items in paragraphs.
+ * Puts the text and images outside paragraphs and headings in paragraphs.
  *
  * The texts of two `<div>` are two paragraphs, and a `#` that starts one is no heading. Only the images of these
  * elements are converted (Issue #475). A paragraph without its closing tag gets one where HTML ends it.
+ *
+ * The text in an item of a list is put in one too, as the list may turn out not to be one.
  */
 export function wrapOutsideText(html: string): string {
   let wrapped = "";
   let textElement = "";
-  let listItemDepth = 0;
   for (const [number, part] of html.split(BLOCK_SPLIT_PATTERN).entries()) {
     const [tag, close, writtenName = ""] = PARAGRAPH_END_PATTERN.exec(part) ?? [];
     if (tag !== undefined) {
@@ -233,8 +263,7 @@ export function wrapOutsideText(html: string): string {
       const isClosing = close === "/";
       if (textElement === "p" && !(name === "p" && isClosing)) wrapped += "</p>";
       textElement = isClosing || NO_TEXT_NAMES.has(name) ? "" : name;
-      if (name === "li") listItemDepth += isClosing ? -1 : 1;
-    } else if (number % 2 === 0 && textElement === "" && listItemDepth <= 0 && hasContent(part)) {
+    } else if (number % 2 === 0 && textElement === "" && hasContent(part)) {
       wrapped += `<p>${part}</p>`;
       continue;
     }
@@ -256,9 +285,14 @@ export function findElements(html: string, name: string): FoundElement[] {
   const found: FoundElement[] = [];
   const openTag = `<${name}`;
   const closeTag = `</${name}>`;
+  const openPattern = new RegExp(`${openTag}(?=${S}|[/>])`, "g");
+  const nextOpening = (from: number): number => {
+    openPattern.lastIndex = from;
+    return openPattern.exec(html)?.index ?? -1;
+  };
   let position = 0;
   while (position < html.length) {
-    const start = html.indexOf(openTag, position);
+    const start = nextOpening(position);
     const contentStart = start < 0 ? 0 : html.indexOf(">", start) + 1;
     if (contentStart === 0) break;
     let depth = 1;
@@ -266,7 +300,7 @@ export function findElements(html: string, name: string): FoundElement[] {
     while (depth > 0 && position < html.length) {
       const nextClose = html.indexOf(closeTag, position);
       if (nextClose < 0) break;
-      const nextOpen = html.indexOf(openTag, position);
+      const nextOpen = nextOpening(position);
       if (nextOpen >= 0 && nextOpen < nextClose) {
         depth++;
         position = nextOpen + openTag.length;
