@@ -33,7 +33,8 @@ note-mcpでは、Markdownから目次（Table of Contents）を自動生成で�
 - **大見出し（H2）**: `##` で記述した見出し。本文の `#` もH2として保存します
 - **小見出し（H3）**: `###` で記述した見出し。`####`〜`######` もH3として保存します
 
-> **Note**: `note_create_from_file` などがファイルの `#` の見出しを記事タイトルに使ったときは、その見出しを本文から除くため、目次には含まれません。`note_create_draft` などの `body` に書いた `#` は本文に残ります。
+> [!NOTE]
+> `note_create_from_file` などがファイルの `#` の見出しを記事タイトルに使ったときは、その見出しを本文から除くため、目次には含まれません。`note_create_draft` などの `body` に書いた `#` は本文に残ります。
 
 ## 目次の動作
 
@@ -130,7 +131,7 @@ HTMLの構造について...
 
 note.comが目次を表示するには、この要素に加えて、保存と公開のリクエストの `index` が `true` である必要があります。`false` だと、要素は空のまま残り、目次は表示されません（2026-12-03に開発用アカウントの下書きのプレビューと公開した記事で確認）。
 
-note-mcpは、送る本文に `<table-of-contents>` 要素があるときは `index: true` を、ないときは `false` を送ります。下書きの作成と更新、画像や添付ファイルの挿入、公開のどれでも同じです。コードの中に書いた `<table-of-contents>` の文字は、目次として扱いません。判定は `src/note_mcp/utils/table_of_contents.py` にあります。
+note-mcpは、送る本文に `<table-of-contents>` 要素があるときは `index: true` を、ないときは `false` を送ります。下書きの作成と更新、画像や添付ファイルの挿入、公開のどれでも同じです。コードの中に書いた `<table-of-contents>` の文字は、目次として扱いません。判定は `src/utils/table_of_contents.ts` にあります。
 
 以前のバージョンは、いつも `index: false` を送っていました。そのバージョンで保存した記事は、保存し直すか公開し直すと目次が表示されます。`index: false` で保存した下書きを取得して `note_update_article` で保存し直したときと、`index: false` で公開した記事に `note_publish_article` をもう一度実行したときに、目次が表示されました（2026-12-03に開発用アカウントで確認）。
 
@@ -183,15 +184,13 @@ note-mcpは、送る本文に `<table-of-contents>` 要素があるときは `in
 
 ## E2E検証
 
-目次機能のE2Eテストでは、プレビューページの表示を検証しています。`PreviewValidator.validate_toc()`メソッドは、渡した見出しと同じ文字のページ内リンク（`a[href^="#"]`）が、同じ順番で過不足なく並ぶことを確認します。見出し（`h1`〜`h6`）の中のリンクと、ページ先頭の「メインコンテンツへスキップ」は数えません。空の `<table-of-contents>` 要素があるだけでは失敗します。見出しのない記事のE2Eテストはありません。`index` が `true` でも `false` でも表示が同じで、目次の成否を区別できないためです。
+目次機能のE2Eテストでは、プレビューページの表示を検証しています。`PreviewValidator.validateToc()`メソッドは、渡した見出しと同じ文字のページ内リンク（`a[href^="#"]`）が、同じ順番で過不足なく並ぶことを確認します。見出し（`h1`〜`h6`）の中のリンクと、ページ先頭の「メインコンテンツへスキップ」は数えません。空の `<table-of-contents>` 要素があるだけでは失敗します。見出しのない記事のE2Eテストはありません。`index` が `true` でも `false` でも表示が同じで、目次の成否を区別できないためです。
 
-```python
-# 目次に見出しが並ぶことを検証
-validator = PreviewValidator(preview_page)
-result = await validator.validate_toc(["はじめに", "本論"])
-assert result.success, "TOC not rendered"
+```typescript
+// 目次に見出しが並ぶことを検証
+expectValid(await new PreviewValidator(page).validateToc(["はじめに", "本論"]));
 ```
 
-TOC + 画像の組み合わせテスト（`test_create_from_toc_and_image_file`）では、目次と画像の両方が正しく表示されることを検証しています。
+`tests/e2e/create_from_file.test.ts` では、目次と画像の両方がある記事も検証しています。
 
-詳細は[テストドキュメント](../development/testing.md#file-based-article-tests)を参照してください。
+詳細は[テストドキュメント](../development/testing.md#ファイルベース記事作成テスト)を参照してください。

@@ -9,11 +9,12 @@ allowed-tools: Read Bash Grep
 次の 2 つを実行し、すべて成功してからコミットします（憲法 Article 5、例外なし）。
 
 ```bash
-uv run ruff check --fix . && uv run ruff format . && uv run mypy . && uv run ast-grep scan
-uv run pytest
+bun run check
+bun run test
 ```
 
 - 失敗したら、直して最初から実行し直す。時間の制約を理由に飛ばさない
-- 型エラーを `# type: ignore` で黙らせない（憲法 Article 9）
-- ast-grep の規則は `rules/` にある
+- `check` は Biome（lint と整形）、tsc、ast-grep の順に走る。整形と直せる指摘は `bun run lint:fix` で直す
+- 型エラーを `any`・`@ts-ignore`・`@ts-expect-error` で黙らせない（憲法 Article 9）
+- ast-grep の規則は `rules/`、その検査は `rule-tests/` にある
 - 報告には、実行したコマンドと出力の結果をそのまま書く

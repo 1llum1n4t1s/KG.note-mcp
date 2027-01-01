@@ -3,10 +3,11 @@
 MCPサーバーは通常、クライアントが stdio で起動します。`--http` を付けると、HTTP で接続を待ち受けるサーバーとして起動します。
 
 ```bash
-uv run python -m note_mcp --http
+# リポジトリの直下で実行する
+bun --no-env-file src/main.ts --http
 ```
 
-既定では `127.0.0.1` のポート 9000 で待ち受け、MCP のエンドポイントは `http://127.0.0.1:9000/mcp` です。
+既定では `127.0.0.1` のポート 9000 で待ち受け、MCP のエンドポイントは `http://127.0.0.1:9000/mcp` です（末尾に `/` を付けても同じです）。待ち受けを始めると、標準エラー出力に `note-mcp is listening on http://127.0.0.1:9000/mcp` と出ます。
 
 | オプション | 既定値 | 説明 |
 |-----------|--------|------|
@@ -26,31 +27,26 @@ Investigator モード（note.com の API を調べるための、通信の記�
 
 ## Host・Originの検査
 
-`python -m note_mcp --http` で起動したサーバーは、待ち受けるアドレスにかかわらず、リクエストの `Host` と `Origin` のヘッダーを検査します。ブラウザで開いた外部のサイトが、DNS rebinding で手元のサーバーを操作することを防ぐためです。
+サーバーは、待ち受けるアドレスにかかわらず、リクエストの `Host` と `Origin` のヘッダーを検査します。ブラウザで開いた外部のサイトが、DNS rebinding で手元のサーバーを操作することを防ぐためです。
 
 | リクエスト | 応答 |
 |-----------|------|
 | 許可されていない `Host` | 421 |
 | 許可されていない `Origin` | 403 |
 
-許可される `Host` は、`127.0.0.1`、`localhost`、`::1` と、接続を受けたサーバー側の IP アドレスです。ポートは比較しません。`Origin` の無いリクエストは、`Host` だけを検査します。
+許可される `Host` は、`127.0.0.1`、`localhost`、`::1` と、接続を受けたサーバー側の IP アドレスです。ポートは比較しません。
+
+許可される `Origin` は、`Host` と同じもの（`http://` とポートを含めて比べる）と、`Host` がこの PC を指す名前（`localhost` など）のときの、この PC の Origin です。`Origin` の無いリクエストは、`Host` だけを検査します。
 
 ### ホスト名でLANから接続する
 
-`mymachine.local` のようなホスト名で接続すると 421 になります。fastmcp の設定 `FASTMCP_HTTP_ALLOWED_HOSTS` に、許可するホスト名を JSON の配列で渡してください。
+`mymachine.local` のようなホスト名で接続すると 421 になります。環境変数 `FASTMCP_HTTP_ALLOWED_HOSTS` に、許可するホスト名を JSON の配列で渡してください。
 
 ```bash
 FASTMCP_HTTP_ALLOWED_HOSTS='["mymachine.local"]' \
-uv run python -m note_mcp --http --host <LAN のアドレス>
+bun --no-env-file src/main.ts --http --host <LAN のアドレス>
 ```
 
-`"*"` を入れるとすべての `Host` が許可され、検査の意味がなくなります。
+ブラウザのページから使うときの `Origin` は、`FASTMCP_HTTP_ALLOWED_ORIGINS` に `'["https://app.example.com"]'` のように同じ形で渡します。
 
-## fastmcp runで起動する場合
-
-`fastmcp run` は `python -m note_mcp` の処理を通らないので、既定では `Host` と `Origin` を検査しません。`FASTMCP_HTTP_HOST_ORIGIN_PROTECTION=true` を付けて起動してください。
-
-```bash
-FASTMCP_HTTP_HOST_ORIGIN_PROTECTION=true \
-uv run fastmcp run src/note_mcp/server.py:mcp --transport http --host 127.0.0.1 --port 9000
-```
+どちらも `*`（0 文字以上）と `?`（1 文字）を使えます。`[abc]` のような文字の範囲は使えず、そのままの文字として扱います。`"*"` を入れるとすべてが許可され、検査の意味がなくなります。変数の名前の `FASTMCP_` は、Python版の設定をそのまま使えるように残したものです。

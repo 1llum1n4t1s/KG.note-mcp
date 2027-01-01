@@ -4,40 +4,34 @@
 
 ## インストール
 
-### パッケージのインストール
-
-```bash
-# GitHubからインストール
-uv pip install git+https://github.com/drillan/note-mcp.git
-
-# Playwrightブラウザのインストール
-uv run playwright install chromium
-```
-
-### 開発用インストール
+[Bun](https://bun.com/docs/installation) 1.5 以降を入れてから、次のコマンドを実行します。
 
 ```bash
 # リポジトリをクローン
-git clone https://github.com/drillan/note-mcp.git
-cd note-mcp
+git clone https://github.com/1llum1n4t1s/KG.note-mcp.git
+cd KG.note-mcp
 
 # 依存関係のインストール
-uv sync
+bun install
 
-# Playwrightブラウザのインストール
-uv run playwright install chromium
+# プレビュー用のブラウザのインストール
+bun x playwright-core install chromium
 ```
+
+最後のコマンドが入れる Chromium は、プレビューの表示と、PC に Chrome が無いときのログインに使います。Chrome が入っていれば、ログインと記事の操作だけなら無くても動きます。
+
+Linux では、セッションの保存に使うパッケージも入れます（[認証ガイド](guide/authentication.md#linuxでの設定)）。
 
 ## 設定
 
-MCPクライアントの設定ファイルに以下を追加します。`--directory` に渡すディレクトリはインストール方法によって異なります。絶対パスで指定してください。
+MCPクライアントの設定ファイルに以下を追加します。`/path/to/KG.note-mcp` は、クローンしたリポジトリの絶対パスに置き換えてください。
 
 ```json
 {
   "mcpServers": {
     "note-mcp": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/your-project", "run", "python", "-m", "note_mcp"]
+      "command": "bun",
+      "args": ["--no-env-file", "/path/to/KG.note-mcp/src/main.ts"]
     }
   }
 }
@@ -45,14 +39,9 @@ MCPクライアントの設定ファイルに以下を追加します。`--direc
 
 この例は、多くのクライアントに共通です。設定ファイルの場所と、この例との違いは、下の「MCPクライアント別の設定ファイル」の表に示します。
 
-### インストール方法別の設定
+`--no-env-file` は省かないでください。Bun は起動したフォルダーの `.env` を自動で読むため、省くと、MCPクライアントが開いているプロジェクトの `.env` でサーバーの設定が変わることがあります。サーバーの環境変数は、クライアントの設定の `env` に書きます。
 
-例の `/path/to/your-project` を、次のディレクトリに置き換えます。
-
-| インストール方法 | `--directory` に指定するディレクトリ |
-|-----------------|-------------------------------------|
-| パッケージ（`uv pip install git+...`） | note-mcpを使用するプロジェクトのディレクトリ（インストール先の `.venv` があるディレクトリ） |
-| 開発用（`git clone` + `uv sync`） | クローンしたリポジトリのディレクトリ |
+`bun` が見つからずに起動できないときは、`command` に `bun` の絶対パス（macOS・Linux は `which bun`、Windows は `where.exe bun` で分かる）を書きます。デスクトップアプリは、ターミナルと違う `PATH` で起動することがあるためです。
 
 ### MCPクライアント別の設定ファイル
 
@@ -85,8 +74,8 @@ MCPクライアントの設定ファイルに以下を追加します。`--direc
   "mcpServers": {
     "note-mcp": {
       "type": "stdio",
-      "command": "uv",
-      "args": ["--directory", "/path/to/your-project", "run", "python", "-m", "note_mcp"],
+      "command": "bun",
+      "args": ["--no-env-file", "/path/to/KG.note-mcp/src/main.ts"],
       "tools": ["*"]
     }
   }
@@ -101,8 +90,8 @@ MCPクライアントの設定ファイルに以下を追加します。`--direc
 
 ```toml
 [mcp_servers.note-mcp]
-command = "uv"
-args = ["--directory", "/path/to/your-project", "run", "python", "-m", "note_mcp"]
+command = "bun"
+args = ["--no-env-file", "/path/to/KG.note-mcp/src/main.ts"]
 tool_timeout_sec = 360
 ```
 
@@ -116,8 +105,8 @@ tool_timeout_sec = 360
 {
   "mcpServers": {
     "note-mcp": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/your-project", "run", "python", "-m", "note_mcp"],
+      "command": "bun",
+      "args": ["--no-env-file", "/path/to/KG.note-mcp/src/main.ts"],
       "timeoutSeconds": 360
     }
   }

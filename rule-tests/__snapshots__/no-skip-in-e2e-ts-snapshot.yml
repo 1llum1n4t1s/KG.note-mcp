@@ -1,0 +1,100 @@
+id: no-skip-in-e2e-ts
+snapshots:
+  "describe.skip(\"x\", () => {})":
+    labels:
+    - source: describe.skip
+      style: primary
+      start: 0
+      end: 13
+    - source: describe
+      style: secondary
+      start: 0
+      end: 8
+    - source: skip
+      style: secondary
+      start: 9
+      end: 13
+  "it.skip(\"x\", () => {})":
+    labels:
+    - source: it.skip
+      style: primary
+      start: 0
+      end: 7
+    - source: it
+      style: secondary
+      start: 0
+      end: 2
+    - source: skip
+      style: secondary
+      start: 3
+      end: 7
+  "test.concurrent.skip(\"x\", () => {})":
+    labels:
+    - source: test.concurrent.skip
+      style: primary
+      start: 0
+      end: 20
+    - source: test.concurrent
+      style: secondary
+      start: 0
+      end: 15
+    - source: skip
+      style: secondary
+      start: 16
+      end: 20
+  "test.if(ready)(\"x\", () => {})":
+    labels:
+    - source: test.if
+      style: primary
+      start: 0
+      end: 7
+    - source: test
+      style: secondary
+      start: 0
+      end: 4
+    - source: if
+      style: secondary
+      start: 5
+      end: 7
+  "test.skip(\"x\", () => {})":
+    labels:
+    - source: test.skip
+      style: primary
+      start: 0
+      end: 9
+    - source: test
+      style: secondary
+      start: 0
+      end: 4
+    - source: skip
+      style: secondary
+      start: 5
+      end: 9
+  "test.skipIf(!username)(\"x\", () => {})":
+    labels:
+    - source: test.skipIf
+      style: primary
+      start: 0
+      end: 11
+    - source: test
+      style: secondary
+      start: 0
+      end: 4
+    - source: skipIf
+      style: secondary
+      start: 5
+      end: 11
+  test.todo("x"):
+    labels:
+    - source: test.todo
+      style: primary
+      start: 0
+      end: 9
+    - source: test
+      style: secondary
+      start: 0
+      end: 4
+    - source: todo
+      style: secondary
+      start: 5
+      end: 9

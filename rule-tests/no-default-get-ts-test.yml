@@ -1,0 +1,17 @@
+id: no-default-get-ts
+valid:
+  - const type = CONTENT_TYPES[extension] ?? "application/octet-stream"
+  - const value = data.key
+  - const id = ID_PATTERN.exec(url)?.[1] ?? null
+  - await client.get("/v2/note_list/contents", { page })
+  - const type = contentType ?? guess(name)
+  - const message = nonEmptyText(error) ?? code
+  - const title = draft?.name || name || ""
+invalid:
+  - const key = data.key ?? ""
+  - const key = data["key"] ?? ""
+  - const key = data?.key ?? ""
+  - const id = (response.data ?? {}).id
+  - const status = item.status ?? null
+  - const tags = note.hashtags ?? []
+  - const name = body.data.name ?? body.name

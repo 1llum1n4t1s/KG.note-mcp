@@ -1,0 +1,18 @@
+id: no-literal-e2e-title-ts
+valid:
+  - e2eTitle("Cleanup Test")
+  - const title = e2eTitle("YouTube Embed via API")
+  - const text = "This article was updated by E2E test."
+  - expect(list).toContain("E2E-TEST")
+invalid:
+  - const title = "[E2E-TEST] YouTube Embed via API"
+  - const title = '[E2E-TEST] YouTube Embed via API'
+  - const title = `[E2E-TEST-${seconds}] Cleanup Test`
+  - const E2E_TEST_PREFIX = "[E2E-TEST-"
+  - |
+    const content = `---
+    title: "[E2E-TEST] Frontmatter Title"
+    ---
+
+    Body.
+    `

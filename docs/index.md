@@ -19,76 +19,65 @@ note-mcpは、AIアシスタント（Claude Code、Claude Desktop、Antigravity 
 
 ## ドキュメント
 
-```{toctree}
-:caption: 'ガイド'
-:maxdepth: 2
+### ガイド
 
-quickstart
-guide/authentication
-guide/articles
-guide/images
-guide/attachments
-guide/browser
-guide/http
-```
+- [クイックスタート](quickstart.md): インストール、MCPクライアントの設定、最初の記事
+- [認証](guide/authentication.md)
+- [記事操作](guide/articles.md)
+- [画像](guide/images.md)
+- [ファイルの添付](guide/attachments.md)
+- [ブラウザ](guide/browser.md)
+- [HTTPで起動する](guide/http.md)
 
-```{toctree}
-:caption: 'APIリファレンス'
-:maxdepth: 2
+### リファレンス
 
-api/reference
-api/investigator
-```
+- [MCPツール](api/reference.md)
+- [Investigatorツール](api/investigator.md)
 
-```{toctree}
-:caption: '機能詳細'
-:maxdepth: 2
+### 機能詳細
 
-features/math
-features/toc
-features/embed
-features/link
-features/text-align
-```
+- [数式](features/math.md)
+- [目次](features/toc.md)
+- [埋め込み](features/embed.md)
+- [リンク](features/link.md)
+- [テキスト配置](features/text-align.md)
 
-```{toctree}
-:caption: '開発者向け'
-:maxdepth: 2
+### 開発者向け
 
-development/architecture
-development/testing
-development/troubleshooting
-development/contributing
-```
+- [アーキテクチャ](development/architecture.md)
+- [テスト](development/testing.md)
+- [トラブルシューティング](development/troubleshooting.md)
+- [開発への参加](development/contributing.md)
 
 ## クイックスタート
 
 ### インストール
 
 ```bash
-# GitHubからインストール
-uv pip install git+https://github.com/drillan/note-mcp.git
+git clone https://github.com/1llum1n4t1s/KG.note-mcp.git
+cd KG.note-mcp
+bun install
 
-# Playwrightブラウザのインストール
-uv run playwright install chromium
+# プレビューと、Chrome の無い PC でのログインに使うブラウザ
+bun x playwright-core install chromium
 ```
 
 ### MCPクライアントの設定
 
-MCPクライアントの設定ファイルに以下を追加します。`--directory` には note-mcp をインストールしたプロジェクトのディレクトリ（開発用インストールではクローンしたリポジトリ）を絶対パスで指定します：
+MCPクライアントの設定ファイルに以下を追加します。`/path/to/KG.note-mcp` は、クローンしたリポジトリの絶対パスに置き換えます。
 
 ```json
 {
   "mcpServers": {
     "note-mcp": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/your-project", "run", "python", "-m", "note_mcp"]
+      "command": "bun",
+      "args": ["--no-env-file", "/path/to/KG.note-mcp/src/main.ts"]
     }
   }
 }
 ```
 
-開発用インストールの手順、クライアントごとの設定ファイルの場所と書き方の違いは、[クイックスタートガイド](quickstart.md)を参照してください。
+クライアントごとの設定ファイルの場所と書き方の違いは、[クイックスタートガイド](quickstart.md)を参照してください。
 
 ### 最初の記事を作成
 
@@ -102,5 +91,6 @@ MCPクライアントの設定ファイルに以下を追加します。`--direc
 
 ## リンク
 
-- [GitHub リポジトリ](https://github.com/drillan/note-mcp)
+- [GitHub リポジトリ](https://github.com/1llum1n4t1s/KG.note-mcp)
+- [派生元の drillan/note-mcp（Python）](https://github.com/drillan/note-mcp)
 - [note.com](https://note.com/)

@@ -1,18 +1,26 @@
 <!--
 Sync Impact Report
 ===================
-Version Change: 1.0.0 → 1.1.0
-Reason: SpecKit and specs/ were removed (#510). MINOR: Article 2 gains a definition, and a naming rule is removed.
+Version Change: 1.1.0 → 2.0.0
+Reason: The project moved from Python to TypeScript and Bun. MAJOR: Articles 9 and 10 are redefined for TypeScript.
 
 Modified Sections:
-- Article 2: says where the specification is
-- Article 11: the naming rule for SpecKit directories is removed
-- Amendment Procedure: the impact analysis covers the files that refer to the constitution, not the SpecKit templates
+- Article 1: the example of a test file name
+- Article 3: the input is validated with zod schemas, not Pydantic models
+- Article 5: the commands of the quality checks (Biome, tsc, ast-grep)
+- Article 6: the example
+- Article 9: Python Type Safety Mandate → TypeScript Type Safety Mandate
+- Article 10: Python Docstring Standards → TSDoc Standards
+- Compliance Review: the names of Articles 9 and 10
 
 Updated Files:
 - CLAUDE.md
+- AGENTS.md
+- .claude/skills/code-quality-gate/SKILL.md
 - .claude/skills/constitution-checker/SKILL.md
-- .claude/skills/start-issue/SKILL.md
+- .claude/skills/mcp-development/SKILL.md
+- .claude/skills/tdd-workflow/SKILL.md
+- .github/workflows/test.yml
 -->
 
 # note-mcp Constitution
@@ -32,8 +40,8 @@ Updated Files:
 1. テストコードは機能毎に作成しなければならない（MUST）
 2. 1つの機能に対して1つのテストファイルを対応させなければならない（MUST）
 3. テストファイル名は対象機能を明確に反映させなければならない（MUST）
-   - 例: `test_auth.py` ← `auth.py`
-4. 機能が複雑な場合は、サブ機能毎にテストクラスで分離すべきである（SHOULD）
+   - 例: `session.test.ts` ← `session.ts`
+4. 機能が複雑な場合は、サブ機能毎に `describe` で分離すべきである（SHOULD）
 
 **理由**: AIによる「動くけど正しくない」コード生成を防ぐ
 
@@ -61,7 +69,7 @@ Updated Files:
 
 **必須要件**:
 1. MCPツールは明確なスキーマ定義を持たなければならない（MUST）
-2. 入力パラメータはPydanticモデルで検証しなければならない（MUST）
+2. 入力パラメータはzodスキーマで検証しなければならない（MUST）
 3. エラーレスポンスは適切なMCPエラー形式で返さなければならない（MUST）
 4. 認証状態はセッション管理で適切に維持しなければならない（MUST）
 
@@ -98,8 +106,8 @@ Updated Files:
 - リンター、フォーマッター、型チェッカーの全エラーを解消しなければならない（MUST）
 
 **実施プロトコル**:
-- **コミット前**: `ruff check --fix . && ruff format . && mypy .` を実行する
-- **CI/CD**: すべての品質チェック（ruff、mypy）をパイプラインで自動実行する
+- **コミット前**: `bun run check`（Biome、tsc、ast-grep）を実行する
+- **CI/CD**: すべての品質チェック（Biome、tsc、ast-grep）をパイプラインで自動実行する
 - **品質基準違反時**: 作業を完全停止し、修正完了まで次工程に進まない
 
 **理由**: 技術的負債の蓄積を防ぎ、長期的な保守性とコード品質を保証
@@ -128,16 +136,15 @@ Updated Files:
 
 **実装例**:
 
-```python
-# 悪い例（禁止）
-timeout = 30  # ハードコードされた値
-if not data:
-    data = "default"  # 暗黙的フォールバック
+```typescript
+// 悪い例（禁止）
+await fetch(url, { signal: AbortSignal.timeout(30_000) }); // ハードコードされた値
+const title = article.title ?? "default"; // 暗黙的フォールバック
 
-# 良い例（推奨）
-TIMEOUT_SECONDS = int(os.environ["API_TIMEOUT"])  # 環境変数から取得
-if not data:
-    raise ValueError("Required data is missing")  # 明示的エラー処理
+// 良い例（推奨）
+const DEFAULT_TIMEOUT_MS = 30_000; // 名前付き定数
+await fetch(url, { signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS) });
+if (article.title === undefined) throw new Error("Required data is missing: title"); // 明示的エラー処理
 ```
 
 **理由**: データの正確性とトレーサビリティを保証し、潜在的なバグを防ぐ
@@ -194,9 +201,9 @@ Don't Repeat Yourself - 同じ知識を複数の場所で表現してはなら�
 
 ## Project Standards
 
-### Article 9: Python Type Safety Mandate
+### Article 9: TypeScript Type Safety Mandate
 
-**これは非交渉的である**: すべてのPythonコードは、包括的な型注釈と静的型チェックを必須とする（MUST）。
+**これは非交渉的である**: すべてのTypeScriptコードは、包括的な型注釈と静的型チェックを必須とする（MUST）。
 型安全性を犠牲にしたコードは一切許可しない。
 
 **必須要件**:
@@ -204,59 +211,63 @@ Don't Repeat Yourself - 同じ知識を複数の場所で表現してはなら�
 1. **型注釈の強制**
    - すべての関数・メソッドの引数に型注釈を付与しなければならない（MUST）
    - すべての関数・メソッドの戻り値に型注釈を付与しなければならない（MUST）
-   - クラス属性・インスタンス変数に型注釈を付与しなければならない（MUST）
-   - グローバル変数・モジュール変数に型注釈を付与しなければならない（MUST）
+   - クラスのフィールドに、初期値から型が決まらない限り型注釈を付与しなければならない（MUST）
+   - モジュールの変数に、初期値から型が決まらない限り型注釈を付与しなければならない（MUST）
 
-2. **mypy静的型チェック必須**
-   - すべてのPythonファイルでmypy型チェックを実行しなければならない（MUST）
+2. **tsc静的型チェック必須**
+   - すべてのTypeScriptファイルで`tsc --noEmit`（`strict`）による型チェックを実行しなければならない（MUST）
    - 型チェックエラーが存在する状態でのコミットを禁止する（MUST NOT）
-   - `# type: ignore`コメントの使用を最小限に抑えなければならない（MUST）
+   - `@ts-ignore`・`@ts-expect-error`・`biome-ignore`コメントの使用を最小限に抑えなければならない（MUST）
 
 3. **型注釈品質基準**
-   - `Any`型の使用を避け、具体的な型を指定しなければならない（MUST）
-   - `Union`より`|`構文（Python 3.10+）を優先すべきである（SHOULD）
-   - `Optional`より`| None`構文を優先すべきである（SHOULD）
-   - 型エイリアスを適切に使用して複雑な型を簡潔に表現すべきである（SHOULD）
+   - `any`型と非nullアサーション（`!`）の使用を避け、具体的な型を指定しなければならない（MUST）
+   - 外部から来る値は`unknown`で受け、zodスキーマか型ガードで検証してから使わなければならない（MUST）
+   - 型エイリアスと`interface`を適切に使用して複雑な型を簡潔に表現すべきである（SHOULD）
 
 **実装例**:
 
-```python
-# 良い例（推奨）
-from pydantic import BaseModel
+```typescript
+// 良い例（推奨）
+import { z } from "zod";
 
-class ArticleContent(BaseModel):
-    title: str
-    body: str
-    tags: list[str] | None = None
+const articleInputSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  tags: z.array(z.string()).optional(),
+});
 
-async def create_draft(content: ArticleContent) -> str:
-    """下書きを作成し、記事IDを返す"""
-    ...
+type ArticleInput = z.infer<typeof articleInputSchema>;
 
-# 悪い例（禁止）
-def create_draft(content):  # 型注釈なし
-    return content
+/** 下書きを作成し、記事IDを返す */
+async function createDraft(input: ArticleInput): Promise<string> {
+  // ...
+}
+
+// 悪い例（禁止）
+function createDraft(input: any) {
+  return input;
+}
 ```
 
 **理由**: 静的型チェックによりバグの早期発見、コード可読性向上、リファクタリング安全性を保証
 
-### Article 10: Python Docstring Standards
+### Article 10: TSDoc Standards
 
-すべてのPythonコードには、Google-styleのdocstring形式による包括的なドキュメントを強く推奨する（SHOULD）。
+すべてのTypeScriptコードには、TSDoc形式による簡潔なドキュメントを強く推奨する（SHOULD）。
 高品質なドキュメントはコード品質と保守性を大幅に向上させる。
 
 **推奨要件**:
 
-1. **Docstring推奨対象**
-   - すべてのpublicモジュールにmodule-level docstringを記述すべきである（SHOULD）
-   - すべてのpublic関数・メソッドにdocstringを記述すべきである（SHOULD）
-   - すべてのpublicクラスにclass-level docstringを記述すべきである（SHOULD）
-   - 複雑なprivate関数（10行以上）にもdocstringを記述すべきである（SHOULD）
+1. **TSDoc推奨対象**
+   - 公開（`export`）する関数・クラスにTSDocを記述すべきである（SHOULD）
+   - 公開するクラスのメソッドと`interface`の項目のうち、名前と型から分からないものにTSDocを記述すべきである（SHOULD）
+   - 複雑な非公開の関数（10行以上）にもTSDocを記述すべきである（SHOULD）
+   - コードから分からない制約と設計の理由を記述すべきである（SHOULD）
 
-2. **Google-style形式推奨**
-   - docstringはGoogle-style形式に従うべきである（SHOULD）
-   - セクション見出し（Args、Returns、Raises等）は正確なスペルと書式を使用すべきである（SHOULD）
-   - インデントは一貫して4スペースを使用すべきである（SHOULD）
+2. **TSDoc形式推奨**
+   - `/** ... */`の最初の文に、何をするかを記述すべきである（SHOULD）
+   - タグ（`@param`、`@returns`、`@throws`等）は正確なスペルと書式を使用すべきである（SHOULD）
+   - 型はTypeScriptの型注釈で示し、TSDocに繰り返すべきではない（SHOULD NOT）
 
 **理由**: 統一されたドキュメント形式により、コードの理解性、保守性を向上
 
@@ -303,10 +314,10 @@ def create_draft(content):  # 型注釈なし
 - MCPプロトコルに準拠しているか（Article 3）
 - コード品質基準に準拠しているか（Article 5）
 - DRY原則に違反していないか（Article 7）
-- Python型安全性基準を満たしているか（Article 9）
+- TypeScript型安全性基準を満たしているか（Article 9）
 
 **推奨チェック項目**:
-- Python docstring標準が適用されているか（Article 10）
+- TSDoc標準が適用されているか（Article 10）
 
 **複雑性の正当化**: 憲法の原則に違反する複雑性は、明確に正当化されなければならない（MUST）。
 
@@ -323,4 +334,4 @@ def create_draft(content):  # 型注釈なし
 
 ---
 
-**Version**: 1.1.0 | **Ratified**: 2025-12-20 | **Last Amended**: 2026-12-03
+**Version**: 2.0.0 | **Ratified**: 2025-12-20 | **Last Amended**: 2027-01-01

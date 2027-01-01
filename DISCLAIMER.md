@@ -104,4 +104,4 @@ Please avoid the following **excessive use or misuse**:
 
 ## ライセンス / License
 
-MIT License - 詳細は[LICENSE](LICENSE)ファイルを参照してください。
+MIT License（`package.json` の `license` に記載）

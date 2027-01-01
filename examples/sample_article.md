@@ -66,15 +66,14 @@ note.com独自のルビ記法を使用できます：
 
 ## コードブロック
 
-Pythonのコード例：
+TypeScriptのコード例：
 
-```python
-from note_mcp.utils.file_parser import parse_markdown_file
+```typescript
+const title = "サンプル記事";
+const tags = ["note", "markdown"];
 
-# Markdownファイルを解析
-article = parse_markdown_file("sample_article.md")
-print(f"タイトル: {article.title}")
-print(f"タグ: {article.tags}")
+console.log(`タイトル: ${title}`);
+console.log(`タグ: ${tags.join(", ")}`);
 ```
 
 ## 画像

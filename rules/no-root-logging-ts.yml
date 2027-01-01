@@ -1,0 +1,19 @@
+id: no-root-logging-ts
+language: typescript
+severity: error
+message: src で console を使わないでください。src/logger.ts の getLogger を使います
+note: |
+  console.log は標準出力に書き、MCP の通信を壊します。console のほかの関数は、URL のクエリ（プレビュー用のトークンなど）を
+  除かずに出します。getLogger は標準エラー出力だけに書き、クエリを除きます。
+rule:
+  any:
+    - kind: member_expression
+      has:
+        field: object
+        regex: ^console$
+    - kind: subscript_expression
+      has:
+        field: object
+        regex: ^console$
+files:
+  - src/**/*.ts

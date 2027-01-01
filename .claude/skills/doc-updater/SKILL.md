@@ -26,14 +26,14 @@ allowed-tools: Read Edit Write Glob Grep Bash
 - 変更されたファイルとその内容
 - 新規追加されたクラス、関数、モジュール
 - 変更されたAPIシグネチャ
-- docstringの内容
+- TSDocの内容
 
 ### 2. 影響を受けるドキュメントの特定
 
 プロジェクトのドキュメント構成を分析し、更新が必要なファイルを特定：
 - `docs/index.md` または `README.md`: クイックスタート、概要
-- `docs/architecture.md`: アーキテクチャ設計
-- `docs/how-it-works.md`: 動作原理
+- `docs/development/architecture.md`: アーキテクチャ設計
+- `docs/api/reference.md`: MCP ツールのリファレンス
 - 機能固有のドキュメント: 各機能の詳細説明
 - 新規ページの必要性判断
 
@@ -62,58 +62,44 @@ allowed-tools: Read Edit Write Glob Grep Bash
 - 必要に応じて新規ページの作成
 - インデックスファイルへの追加（新規ページの場合）
 
-### 6. ビルド検証
+### 6. リンクの確認
 
-最後にドキュメントビルドでエラーがないことを確認します。
-
-プロジェクトで使用しているドキュメンテーションシステムに応じて：
-```bash
-# 例: Sphinx
-sphinx-build -M html docs docs/_build
-
-# 例: MkDocs
-mkdocs build
-
-# 例: その他
-# プロジェクト固有のビルドコマンド
-```
+文書は GitHub 上でそのまま読むので、ビルドはありません。最後に、変えた文書のリンク先のファイルとアンカーがあることを確認します。見出しを変えたときは、以前のアンカーへのリンクを `rg` で探して直します。
 
 ## 使用例
 
 ### 例1: 新しいクラスを追加
 
 **変更内容**:
-```python
-class StreamingModel:
-    """ストリーミング対応のモデル"""
+```typescript
+/** ストリーミング対応のモデル */
+export class StreamingModel {
+  constructor(readonly modelName: string) {}
 
-    def __init__(self, model_name: str):
-        ...
-
-    async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
-        ...
+  async *stream(messages: readonly Message[]): AsyncGenerator<string> {
+    // ...
+  }
+}
 ```
 
 **スキルの動作**:
-1. `docs/architecture.md`にストリーミングモデルのセクションを追加
-2. `docs/how-it-works.md`にストリーミングの仕組みを説明
-3. `docs/index.md`のクイックスタートにストリーミングの使用例を追加
+1. `docs/development/architecture.md`にストリーミングモデルのセクションを追加
+2. `docs/api/reference.md`にストリーミングの仕組みを説明
+3. `docs/quickstart.md`にストリーミングの使用例を追加
 
 ### 例2: APIシグネチャの変更
 
 **変更内容**:
-```python
-# 変更前
-def __init__(self, model_name: str):
-    ...
+```typescript
+// 変更前
+constructor(readonly modelName: string) {}
 
-# 変更後
-def __init__(self, model_name: str, timeout: int = 30, max_retries: int = 3):
-    ...
+// 変更後
+constructor(readonly modelName: string, readonly options: ModelOptions = {}) {}
 ```
 
 **スキルの動作**:
-1. `docs/index.md`のクイックスタート例を更新
+1. `docs/quickstart.md`例を更新
 2. 新しいパラメータの説明を追加
 3. 既存コード例に新パラメータの使い方を追記（必要に応じて）
 
@@ -124,7 +110,7 @@ def __init__(self, model_name: str, timeout: int = 30, max_retries: int = 3):
 - 新しい`ToolExecutor`クラスを導入
 
 **スキルの動作**:
-1. `docs/architecture.md`のアーキテクチャ図を更新
+1. `docs/development/architecture.md`のアーキテクチャ図を更新
 2. 新しいコンポーネントの説明を追加
 3. 関連するドキュメントのTool実行フローを更新
 
@@ -137,11 +123,11 @@ def __init__(self, model_name: str, timeout: int = 30, max_retries: int = 3):
 - トーンとスタイルのガイドライン
 - 避けるべき表現
 - コードブロックの注意点
-- ビルド検証方法
+- リンクとアンカーの書き方
 
 ## 注意事項
 
 - 自動実行の制限: このスキルは更新を提案しますが、最終的な実行前に必ずユーザーの確認を求めます
-- ビルドエラー: ドキュメントビルドでエラーが発生した場合は、原因を報告し修正案を提示します
+- リンク切れ: リンク先やアンカーが見つからない場合は、原因を報告し修正案を提示します
 - 既存内容の保持: 既存のドキュメント内容を尊重し、必要最小限の変更を提案します
 - 言語対応: プロジェクトで使用している言語（日本語/英語等）に従います

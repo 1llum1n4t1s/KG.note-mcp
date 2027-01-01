@@ -2,11 +2,14 @@
 
 note.com記事管理用MCPサーバー。AIアシスタント（Claude Code, Claude Desktop, Antigravity CLI等）から直接note.comの記事を作成・編集・公開できます。
 
-⚠️ **注意**: このプロジェクトはnote.comの非公式APIを使用しています。詳細は[DISCLAIMER.md](DISCLAIMER.md)を参照してください。
+> [!WARNING]
+> このプロジェクトはnote.comの非公式APIを使用しています。詳細は[DISCLAIMER.md](DISCLAIMER.md)を参照してください。
+
+[drillan/note-mcp](https://github.com/drillan/note-mcp) の派生版です。元の Python の実装を、TypeScript と [Bun](https://bun.com/) で書き直しました。元の版から移るときは、[Python版からの移り方](#python版からの移り方)を参照してください。
 
 ## Features
 
-- 🔐 **ブラウザ認証**: Playwrightでnote.comにログインし、セッションを安全に保存
+- 🔐 **ブラウザ認証**: PCに入っているChromeでnote.comにログインし、セッションを安全に保存
 - 📝 **記事作成**: Markdownで記事を作成し、下書きとして保存
 - 📖 **記事取得**: 既存記事の内容（タイトル、本文、タグ等）を取得
 - ✏️ **記事編集**: 既存記事の更新（取得→編集→保存のワークフロー）
@@ -25,15 +28,16 @@ note.com記事管理用MCPサーバー。AIアシスタント（Claude Code, Cla
 
 ## Installation
 
+[Bun](https://bun.com/docs/installation) 1.5 以降を入れてから、リポジトリをクローンします。
+
 ```bash
-# Install from GitHub
-uv pip install git+https://github.com/drillan/note-mcp.git
+git clone https://github.com/1llum1n4t1s/KG.note-mcp.git
+cd KG.note-mcp
+bun install
 
-# Install Playwright browser
-uv run playwright install chromium
+# プレビューと、Chrome の無い PC でのログインに使うブラウザ
+bun x playwright-core install chromium
 ```
-
-リポジトリをクローンして使う場合は、[開発用インストール](docs/quickstart.md#開発用インストール)を参照してください。
 
 ## Configuration
 
@@ -45,14 +49,15 @@ MCPクライアントの設定ファイルに以下を追加します。詳細�
 {
   "mcpServers": {
     "note-mcp": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/your-project", "run", "python", "-m", "note_mcp"]
+      "command": "bun",
+      "args": ["--no-env-file", "/path/to/KG.note-mcp/src/main.ts"]
     }
   }
 }
 ```
 
-> **Note**: `--directory` に渡すディレクトリはインストール方法によって異なります。パッケージインストールの場合はプロジェクトディレクトリ、開発用インストールの場合はクローンしたリポジトリを指定します。詳細は[インストール方法別の設定](docs/quickstart.md#インストール方法別の設定)を参照してください。
+> [!NOTE]
+> `/path/to/KG.note-mcp` は、クローンしたリポジトリの絶対パスに置き換えてください。`--no-env-file` は、MCPクライアントが開いているフォルダーの `.env` で、サーバーの設定が変わらないようにするためのものです。
 
 VS Code (Copilot)、Grok Build（旧 Cursor）、Codex CLI、Antigravity CLI では、この例と書き方が違います。各MCPクライアント（Claude Code, Claude Desktop, VS Code, Grok Build（旧 Cursor）, Devin Desktop（旧 Windsurf）, Codex CLI, Gemini CLI, Antigravity CLI）の設定ファイルの場所と詳細は[MCPクライアント別の設定](docs/quickstart.md#mcpクライアント別の設定ファイル)を参照してください。
 
@@ -93,7 +98,7 @@ AIアシスタントと一緒に記事を書いてみましょう。
 記事 n1234567890ab に /path/to/inline.png を本文用画像としてアップロードし、記事に埋め込んでください
 ```
 
-`note_upload_body_image`は、アップロードした画像のURLを返します。そのURLをMarkdownの画像記法（`![代替テキスト](画像URL)`）で記事本文に書くと、画像を埋め込めます。アップロードと本文への挿入をまとめて行うときは、`note_insert_body_image`を使います。
+`note_upload_body_image`は、アップロードした画像のURLを返します。そのURLをMarkdownの画像記法（`![代替テキスト](画像URL)`）で記事本文に書くと、画像を埋め込めます。アップロードと本文への挿入をまとめて行うときは、`note_insert_body_image`を使います。同じ記事に何枚も続けて挿入できます。
 
 **キャプション付き画像**:
 
@@ -118,7 +123,8 @@ AIアシスタントと一緒に記事を書いてみましょう。
 [![代替テキスト](画像URL "キャプションテキスト")](リンク先URL)
 ```
 
-> **Note**: 本文用画像はS3への直接アップロードを使用するため、アイキャッチ画像には影響しません。
+> [!NOTE]
+> 本文用画像はS3への直接アップロードを使用するため、アイキャッチ画像には影響しません。
 
 ### 4. 引用と出典
 
@@ -140,7 +146,8 @@ AIアシスタントと一緒に記事を書いてみましょう。
 
 出典のURLはリンクに変換されます。出典行がない場合は、従来通り引用のみが表示されます。
 
-> **Tip**: 複数行の引用にも対応しています。出典は引用ブロックの最後の行に記述してください。
+> [!TIP]
+> 複数行の引用にも対応しています。出典は引用ブロックの最後の行に記述してください。
 
 ### 5. 記事編集（推奨ワークフロー）
 
@@ -164,6 +171,9 @@ AIが既存の内容を把握した上で編集します。
 下書きを公開してください
 ```
 
+> [!NOTE]
+> 有料記事の価格と有料部分の区切りは保てません。有料記事の編集と公開には、note.comのエディタを使ってください（`note_publish_article`は公開せずにエラーを返します）。
+
 ### 7. 下書き記事の削除
 
 #### 単体削除
@@ -184,7 +194,8 @@ AIが既存の内容を把握した上で編集します。
 
 同様に2段階確認フローで、まず削除対象一覧が表示され、確認後に一括削除が実行されます。
 
-> **注意**: 削除は取り消しできません。公開済みの記事は削除できず、一括削除の対象にもなりません（安全のため）。
+> [!WARNING]
+> 削除は取り消しできません。公開済みの記事は削除できず、一括削除の対象にもなりません（安全のため）。
 
 ### 8. 数式の使用
 
@@ -204,7 +215,8 @@ note.comの数式記法をMarkdownで使用できます。
 $${x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}}$$
 ```
 
-> **Note**: 数式はKaTeX記法に準拠しています。詳細は[数式機能ドキュメント](docs/features/math.md)を参照してください。
+> [!NOTE]
+> 数式はKaTeX記法に準拠しています。詳細は[数式機能ドキュメント](docs/features/math.md)を参照してください。
 
 ### 9. 目次の挿入
 
@@ -230,7 +242,8 @@ $${x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}}$$
 
 `[TOC]`を記述した位置に、見出し（H2・H3）から自動生成された目次が挿入されます。
 
-> **Note**: 詳細は[目次機能ドキュメント](docs/features/toc.md)を参照してください。
+> [!NOTE]
+> 詳細は[目次機能ドキュメント](docs/features/toc.md)を参照してください。
 
 ### 10. 記事プレビュー
 
@@ -252,7 +265,8 @@ $${x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}}$$
 
 プレビューページのHTMLが文字列として返されます。E2Eテストやコンテンツ検証に使用できます。
 
-> **Note**: プレビューは自分の記事のみ表示可能です。HTMLの取得では、認証エラー（401・403）のときに1回、502・503・504のときに最大3回、自動でやり直します。ブラウザでの表示ではやり直しません。
+> [!NOTE]
+> プレビューは自分の記事のみ表示可能です。HTMLの取得では、認証エラー（401・403）のときに1回、502・503・504のときに最大3回、自動でやり直します。ブラウザでの表示ではやり直しません。
 
 ### 11. 外部コンテンツの埋め込み
 
@@ -268,7 +282,8 @@ https://www.python.org/
 
 埋め込みではなくリンクにするときは、`<https://www.python.org/>` と書きます。
 
-> **Note**: 詳細は[埋め込み機能ドキュメント](docs/features/embed.md)を参照してください。
+> [!NOTE]
+> 詳細は[埋め込み機能ドキュメント](docs/features/embed.md)を参照してください。
 
 ## MCP Tools
 
@@ -276,7 +291,7 @@ https://www.python.org/
 |------|-------------|
 | `note_login` | ブラウザでnote.comにログイン |
 | `note_check_auth` | 認証状態を確認 |
-| `note_logout` | ログアウト（セッション削除） |
+| `note_logout` | ログアウト（セッションを削除し、プレビュー用のブラウザを閉じる） |
 | `note_set_username` | 保存済みのセッションのユーザー名を設定 |
 | `note_create_draft` | 下書き記事を作成 |
 | `note_create_from_file` | Markdownファイルから下書き記事を作成（ローカル画像・アイキャッチ画像をアップロード） |
@@ -318,56 +333,68 @@ https://www.python.org/
 
 ### Linux での追加設定
 
-Linuxではkeyring backendが必要です：
+Linuxでは、libsecretとSecret Serviceを提供するキーリングが必要です：
 
 ```bash
 # Ubuntu/Debian
-sudo apt install gnome-keyring
+sudo apt install libsecret-1-0 gnome-keyring
 ```
 
 ## Requirements
 
-- Python 3.13+
-- デスクトップ環境（Playwrightが動作する環境）
+- [Bun](https://bun.com/) 1.5 以降
+- デスクトップ環境（ログインのときにブラウザのウィンドウを開くため）
+- Google Chrome、または Playwright の Chromium（`bun x playwright-core install chromium`）。プレビューには Chromium が必要
 - note.comアカウント
 
 ## API調査（Investigator）
 
-note.com の API を調べる Investigator モードは、手元の PC で直接動かします（Docker の構成は廃止しました）。このリポジトリを clone した環境から使う機能で、パッケージとしてインストールしただけでは動きません。mitmproxy（`uv sync --group dev` で入る）と Playwright の Chromium を使い、ブラウザのウィンドウは手元のデスクトップに開きます。
+note.com の API を調べる Investigator モードは、ブラウザの通信を記録し、分析するためのツールを MCP サーバーに加えます。ブラウザのウィンドウは手元のデスクトップに開きます。
 
 ```bash
 INVESTIGATOR_MODE=1 \
 USE_FILE_SESSION=1 \
 NOTE_MCP_DATA_DIR=<開発用のデータディレクトリ> \
 APP_DATA_DIR=<キャプチャの保存先> \
-uv run python -m note_mcp
+bun --no-env-file src/main.ts
 ```
 
-Investigator はキーリングのセッションを読みません。`USE_FILE_SESSION=1` と空でない `NOTE_MCP_DATA_DIR`（開発用アカウントのセッションのファイルの置き場所）がそろっていなければ起動しません。プロキシは `127.0.0.1` だけで待ち受けます。詳細は [Investigatorツールリファレンス](docs/api/investigator.md) の「手元で動かす」を参照してください。
+Investigator はキーリングのセッションを読みません。`USE_FILE_SESSION=1` と空でない `NOTE_MCP_DATA_DIR`（開発用アカウントのセッションのファイルの置き場所）がそろっていなければ起動しません。詳細は [Investigatorツールリファレンス](docs/api/investigator.md) の「手元で動かす」を参照してください。
 
 ## Development
 
 ```bash
-# Install dev dependencies
-uv sync --group dev
+# Install dependencies
+bun install
 
-# Run tests (tests/e2e is deselected unless --run-e2e is given)
-uv run pytest
+# Run tests except tests/e2e (a plain "bun test" includes it and fails)
+bun run test
 
-# Run linter
-uv run ruff check .
-
-# Run type checker
-uv run mypy .
-
-# Check ast-grep rules (rules/)
-uv run ast-grep scan
+# Run the linter, the type checker and the ast-grep rules (rules/)
+bun run check
 
 # Run E2E tests on the dev account (see docs/development/testing.md)
 NOTE_MCP_E2E_DEV_USER=<dev account> scripts/run_e2e_dev.sh <dev data dir>
 ```
 
 E2Eテストの詳細は[テストガイド](docs/development/testing.md)を参照してください。
+
+## Python版からの移り方
+
+元の [drillan/note-mcp](https://github.com/drillan/note-mcp) と、MCPツールの名前・引数・結果はほぼ同じです。移るときに必要な作業は次の 2 つです。
+
+1. MCPクライアントの設定を、[Configuration](#configuration) の例に置き換える
+2. `note_login` で一度ログインし直す。キーリングの保存先が別の名前（`note-mcp-bun`）になり、Python版の保存したセッションは読まない。`USE_FILE_SESSION=1` の `session.json` はそのまま使える
+
+Python版のセッション（キーリングの `note-mcp`）は、消さずに残します。使わなくなったら、Python版で `note_logout` を呼んで削除してください。
+
+使えなくなるもの:
+
+- Python のコードからの呼び出し（`import note_mcp`）と、`uv pip install` でのインストール
+- `fastmcp run` での起動と、`FASTMCP_` で始まる環境変数（HTTP で起動するときの `FASTMCP_HTTP_ALLOWED_HOSTS` と `FASTMCP_HTTP_ALLOWED_ORIGINS` は使える）
+- Investigator が記録した `.flow` ファイルの読み込み。新しい記録は `.jsonl` になる
+
+ほかの違いは [CHANGELOG.md](CHANGELOG.md) にあります。
 
 ## Changelog
 

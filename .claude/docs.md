@@ -1,349 +1,93 @@
 # Documentation Guidelines
 
-このファイルは、プロジェクトのドキュメンテーションガイドラインを提供します。
+このファイルは、`docs/` の文書と README の書き方を定めます。
 
-## Documentation System
+## 形式
 
-Documentation is built with **Sphinx** + **MyST-Parser** (Markdown support). 依存は `pyproject.toml` の `docs` グループにあります。
+文書は GitHub Flavored Markdown で書き、GitHub 上でそのまま読みます。ビルドはありません。
 
-### Building Docs
+- 目次は `docs/index.md` にリンクの一覧として書く。文書を足したら、ここにも足す
+- 注意書きには GitHub のアラートを使う。種類は `NOTE`・`TIP`・`IMPORTANT`・`WARNING`・`CAUTION`
 
-```bash
-uv sync --all-groups
-uv run make -C docs html
-# Output: docs/_build/html/index.html
+  ```markdown
+  > [!NOTE]
+  > 補足の文。
+  ```
+
+- 図・表・コードブロックは、GitHub が表示できるものだけを使う
+
+### リンク
+
+リンクは、書いているページからの相対パスで書きます。節へのリンクは、見出しから GitHub が作るアンカーを使います。
+
+```markdown
+[記事操作](../guide/articles.md)
+[リンク付きの画像](../guide/articles.md#リンク付きの画像)
 ```
 
-## Writing Guidelines
+- アンカーは、見出しを小文字にし、記号を除き、空白を `-` にしたもの。日本語はそのまま残る
+- 同じ見出しが 2 つあると、2 つ目のアンカーには `-1` が付く。リンクする見出しは、ページの中で重ねない
+- 見出しを変えたら、そのアンカーへのリンクを `rg '#<以前のアンカー>'` で探して直す
 
-### Markup Syntax
-
-Write all documentation in [MyST](https://myst-parser.readthedocs.io/en/latest/) format (Markdown for Sphinx).
-
-**Supported extensions** (`docs/conf.py` の `myst_enable_extensions`):
-- `colon_fence` - Directive syntax using `:::`
-- `deflist` - Definition lists
-- `tasklist` - Task lists with `[ ]` and `[x]`
-
-**Common patterns**:
-
-````markdown
-# Table of contents
-```{contents}
-:depth: 2
-:local:
-```
-
-# Admonitions
-```{note}
-This is a note.
-```
-
-# Code blocks with line numbers
-```{code-block} python
-:linenos:
-def example():
-    pass
-```
-````
-
-### Tone and Style
+## 文体
 
 プロフェッショナルで簡潔な技術文書を心がけてください。
 
-**Avoid**:
-- ❌ 誇張表現: "革命的"、"画期的"、"amazing"
-- ❌ マーケティング用語: "best-in-class"、"cutting-edge"、"next-generation"
-- ❌ 絶対的な表現: "完全サポート"、"必ず"、"絶対"
-- ❌ 感嘆符: "！" for professional tone
-- ❌ 内部用語: "Phase 1"、"Milestone 3" (代わりに "v0.2+" を使用)
-- ❌ 内部参照: "Article 3"、"Article 8" (代わりに概念を直接参照)
-- ❌ 過度な太字使用: 文中で`**`を多用すると可読性が低下します
+**避けるもの**:
+- 誇張表現: 「革命的」「画期的」「amazing」
+- マーケティング用語: 「best-in-class」「cutting-edge」「next-generation」
+- 根拠のない絶対的な表現: 「完全サポート」「絶対」
+- 感嘆符
+- 内部用語: 「Phase 1」「Milestone 3」（代わりに「v0.2+」を使う）
+- 内部参照: 「Article 3」「Article 8」（代わりに概念を直接書く）
 
-**Prefer**:
-- ✅ 事実に基づく記述: "supports"、"provides"、"enables"
-- ✅ 限定的な表現: "多くの場合"、"通常"、"一般的に"
-- ✅ バージョン表記: "v0.2+"、"since v0.3"、"as of v0.2"
-- ✅ 明確で簡潔な技術的記述
+**使うもの**:
+- 事実に基づく記述と、確かめた範囲
+- バージョン表記: 「v0.2+」「v0.3 から」
 
-### Emphasis
+経緯（以前の動作、変更した日、直した不具合）は `CHANGELOG.md` に書き、`docs/` には今の動作だけを書きます。
 
-太字（`**bold**`）は本当に必要な場合のみ使用してください。過度な修飾はドキュメントの可読性を損ない、プロフェッショナルな印象を損ないます。
+### 強調
 
-**使用が許可される場合:**
-- セクション見出し（自動）
-- 重要な警告や要件
-- 初出の重要用語
+太字は、重要な警告と要件、初出の重要用語だけに使います。通常の説明文は太字にしません。
 
-**重要**: 通常の説明文では太字を使用せず、平文で記述してください。
-
-**Avoid over-emphasis**:
 ```markdown
-# ❌ 太字が多すぎる
+# 太字が多すぎる
 **このライブラリ**は**すべての機能**に**優れたサポート**を提供します。
 
-# ✅ 適切な太字使用
+# 適切な太字
 このライブラリはカスタムツールをサポートします。**注意**: APIキーが必要です。
 ```
 
-### Code Block Highlighting
+### コードブロック
 
-構文ハイライターエラーを避けるため、以下に注意してください。
+- 言語を必ず指定する。合うものがなければ `text` を使う
+- そのまま実行できる完全な例を書く。JSON に `...` やコメントを書かない
+- コマンドと出力の例は、実際に動かして確かめる
+- コードブロックの例を示すときは、外側のバッククォートを 1 つ増やす
 
-**Common pitfalls**:
-
-#### TOML
-```toml
-# ❌ TOMLでnullを使用しない
-key = null
-
-# ✅ 代わりにコメントを使用
-# key = (not set)
-```
-
-#### JSON
-```json
-// ❌ 省略記号を使用しない
-{
-  "items": [...]
-}
-
-// ✅ 完全な構造を示すかコメントを使用
-{
-  "items": ["item1", "item2"]
-}
-```
-
-#### Unknown lexers
-````text
-# ❌ サポートされていないlexerを使用しない
-```unknownlang
-code here
-```
-
-# ✅ 'text'または'bash'を使用
-```text
-code here
-```
-````
-
-#### Special characters
-```python
-# ❌ コードブロック内で矢印記号を避ける
-result → value  # ハイライトエラーの原因となる可能性
-
-# ✅ 標準的なASCIIを使用
-result = value
-```
-
-#### Nested code blocks
-
-コードブロック内にさらにコードブロックを記載する場合（例: Markdown構文の例を示す場合）は、ネスト構文を使用します。
-
-**ネストの方法:**
-
-外側のコードブロックのバッククォートの数を増やします：
-- 通常のコードブロック: 3つのバッククォート（```）
-- 1段階ネスト: 4つのバッククォート（````）
-- 2段階ネスト: 5つのバッククォート（`````）
-
-**例:**
-
-`````markdown
-# ❌ 正しくレンダリングされない
-```markdown
-# MyST構文の例
-```{note}
-This is a note.
-```
-```
-
-# ✅ 正しいネスト構文
-````markdown
-# MyST構文の例
-```{note}
-This is a note.
-```
-````
-`````
-
-**使用例:**
-
-このファイル内でもネスト構文を使用しています：
-- Markup Syntax セクション: MyST構文の例
-- Unknown lexers セクション: コードブロックの例
-
-## Structure Guidelines
-
-### File Organization
+## 構成
 
 ```
 docs/
-├── index.md              # トップページ（toctree）
-├── quickstart.md         # クイックスタート
-├── guide/                # ガイド
-├── api/                  # APIリファレンス
-├── features/             # 機能詳細
-├── development/          # 開発者向け
-├── conf.py               # Sphinx の設定
-└── Makefile              # ビルド
+├── index.md              # トップページ（文書の一覧）
+├── quickstart.md         # インストールと設定
+├── guide/                # 機能ごとの使い方
+├── api/                  # ツールのリファレンスと API の調査
+├── features/             # 記法の詳細
+└── development/          # 開発者向け
 ```
 
-### Document Sections
-
-機能ドキュメントの標準セクション:
-
-1. **Overview** - 簡潔な紹介（2-3文）
-2. **Quick Start** - 最小限の動作例
-3. **Features** - 詳細な機能リスト
-4. **Limitations** - 既知の制約
-5. **Troubleshooting** - よくある問題と解決策
-6. **FAQ** - よくある質問
-7. **Examples** - サンプルコードへのリンク
-
-### Cross-References
-
-```markdown
-# 別のドキュメントへのリンク（書いているページからの相対パス）
-[記事操作](../guide/articles.md)
-
-# ラベルを付けたセクションへのリンク
-(linked-image)=
-### リンク付きの画像
-
-[リンク付きの画像](#linked-image)
-[リンク付きの画像](../guide/articles.md#linked-image)
-```
-
-## Version Documentation
-
-### Feature Status Labels
-
-機能の成熟度を示すラベル:
+### 成熟度のラベル
 
 - **v0.2+** - バージョン0.2以降で利用可能
 - **Experimental** - 動作するが変更される可能性がある
 - **Deprecated** - 将来削除される予定
 - **Planned** - まだ実装されていない
 
-**Example**:
-```markdown
-## Custom Tools (v0.2+)
+## コミット前の確認
 
-### Basic Tools
-Dependency-free tools are supported (v0.2+).
-
-### Advanced Features (Experimental)
-Advanced dependency injection is supported as an experimental feature.
-```
-
-### Version-Specific Notes
-
-バージョン固有の動作を記載する場合:
-
-```markdown
-**Version Support**:
-- v0.1: Basic support only
-- v0.2+: Enhanced features
-- v0.2+ (Experimental): Experimental features
-```
-
-## Common Warnings to Avoid
-
-ドキュメントビルド時の一般的な警告を避けるため:
-
-1. **Missing cross-references**
-   ```markdown
-   # ❌ 壊れたリンク
-   [Non-existent file](missing.md)
-
-   # ✅ 有効なリンク
-   [Existing file](quickstart.md)
-   ```
-
-2. **Empty sections before transitions**
-   ```markdown
-   # ❌ 空のセクション
-   ### Section Title
-
-   ---
-
-   # ✅ コンテンツを追加
-   ### Section Title
-
-   Content here.
-
-   ---
-   ```
-
-3. **Missing toctree entries** (Sphinx)
-   - すべてのドキュメントファイルを`index.md`のtoctreeに含める
-   - ビルド出力で "document isn't included in any toctree" をチェック
-
-4. **Heading level skips**
-   ```markdown
-   # ❌ 見出しレベルをスキップ
-   # Heading 1
-   ### Heading 3  # Skipped level 2
-
-   # ✅ 連続したレベル
-   # Heading 1
-   ## Heading 2
-   ### Heading 3
-   ```
-
-## Build Verification
-
-### Before Committing
-
-コミット前に、警告をエラーとして扱ってドキュメントをビルドしてください:
-
-```bash
-uv run make -C docs html SPHINXOPTS="-W --keep-going"
-```
-
-**Check for**:
-- ❌ Errors (must fix)
-- ⚠️ Warnings (must fix)
-- ✅ Success message
-
-### Clean Build
-
-キャッシュなしでクリーンビルド:
-
-```bash
-uv run make -C docs clean
-uv run make -C docs html SPHINXOPTS="-W --keep-going"
-```
-
-## Configuration
-
-### Documentation System Configuration
-
-**Sphinx Configuration (`docs/conf.py`)**
-
-```python
-# Project info
-project = "note-mcp"
-
-# Extensions
-extensions = ["myst_parser"]
-
-# HTML output
-html_theme = "sphinx_rtd_theme"
-
-# MyST configuration
-myst_enable_extensions = [
-    "colon_fence",
-    "deflist",
-    "tasklist",
-]
-```
-
-docstring からページを作る拡張（`sphinx.ext.autodoc` など）は使っていません。
-
-## References
-
-- [MyST Parser Documentation](https://myst-parser.readthedocs.io/en/latest/)
-- [Sphinx Documentation](https://www.sphinx-doc.org/)
-- [Claude Code Memory System](https://docs.claude.com/ja/docs/claude-code/memory)
+1. リンク先のファイルとアンカーがある
+2. 見出しの階層を飛ばしていない（`#` の次に `###` を置かない）
+3. 中身のない節がない
+4. 例のコマンド・環境変数・出力が、`src/` の今の動作と合っている

@@ -1,0 +1,10 @@
+id: no-root-logging-ts
+valid:
+  - const logger = getLogger("api/client")
+  - 'logger.warning("Auto-navigation failed", error)'
+  - process.stderr.write(text)
+invalid:
+  - console.log("x")
+  - console.error("x", error)
+  - console["warn"]("x")
+  - promise.catch(console.error)

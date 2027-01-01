@@ -95,11 +95,11 @@ API経由で画像を挿入します（ブラウザ不要）:
 [![代替テキスト](画像URL "キャプション")](https://www.python.org/)
 ```
 
-`note_create_from_file` に渡すファイルでは、画像 URL の代わりにローカルのパスを書けます。`note_insert_body_image` にはリンク先の引数がありません。規則は[記事操作](articles.md#linked-image)にあります。
+`note_create_from_file` に渡すファイルでは、画像 URL の代わりにローカルのパスを書けます。`note_insert_body_image` にはリンク先の引数がありません。規則は[記事操作](articles.md#リンク付きの画像)にあります。
 
 ## 幅の小さい画像
 
-`width` が 620 未満の画像と、`width` が無い画像は、`note_get_article` の本文では 1 行の HTML になります。その行を残して保存すると、幅も残ります。規則は[記事操作](articles.md#small-image)にあります。
+`width` が 620 未満の画像と、`width` が無い画像は、`note_get_article` の本文では 1 行の HTML になります。その行を残して保存すると、幅も残ります。規則は[記事操作](articles.md#幅の小さい画像)にあります。
 
 ## 画像操作の比較
 

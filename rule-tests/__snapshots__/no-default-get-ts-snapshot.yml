@@ -1,0 +1,100 @@
+id: no-default-get-ts
+snapshots:
+  "const id = (response.data ?? {}).id":
+    labels:
+    - source: response.data ?? {}
+      style: primary
+      start: 12
+      end: 31
+    - source: ??
+      style: secondary
+      start: 26
+      end: 28
+    - source: response.data
+      style: secondary
+      start: 12
+      end: 25
+  const key = data.key ?? "":
+    labels:
+    - source: data.key ?? ""
+      style: primary
+      start: 12
+      end: 26
+    - source: ??
+      style: secondary
+      start: 21
+      end: 23
+    - source: data.key
+      style: secondary
+      start: 12
+      end: 20
+  const key = data?.key ?? "":
+    labels:
+    - source: data?.key ?? ""
+      style: primary
+      start: 12
+      end: 27
+    - source: ??
+      style: secondary
+      start: 22
+      end: 24
+    - source: data?.key
+      style: secondary
+      start: 12
+      end: 21
+  "const key = data[\"key\"] ?? \"\"":
+    labels:
+    - source: data["key"] ?? ""
+      style: primary
+      start: 12
+      end: 29
+    - source: ??
+      style: secondary
+      start: 24
+      end: 26
+    - source: data["key"]
+      style: secondary
+      start: 12
+      end: 23
+  const name = body.data.name ?? body.name:
+    labels:
+    - source: body.data.name ?? body.name
+      style: primary
+      start: 13
+      end: 40
+    - source: ??
+      style: secondary
+      start: 28
+      end: 30
+    - source: body.data.name
+      style: secondary
+      start: 13
+      end: 27
+  const status = item.status ?? null:
+    labels:
+    - source: item.status ?? null
+      style: primary
+      start: 15
+      end: 34
+    - source: ??
+      style: secondary
+      start: 27
+      end: 29
+    - source: item.status
+      style: secondary
+      start: 15
+      end: 26
+  "const tags = note.hashtags ?? []":
+    labels:
+    - source: note.hashtags ?? []
+      style: primary
+      start: 13
+      end: 32
+    - source: ??
+      style: secondary
+      start: 27
+      end: 29
+    - source: note.hashtags
+      style: secondary
+      start: 13
+      end: 26

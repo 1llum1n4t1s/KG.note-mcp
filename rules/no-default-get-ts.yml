@@ -1,0 +1,31 @@
+id: no-default-get-ts
+language: typescript
+severity: error
+message: 項目を「?? 既定値」で読まないでください。note.com の応答は responses.ts のスキーマで検証してから読みます
+note: |
+  既定値は、note.com の応答の形が変わったことを隠します。
+  応答なら parseResponse で検証してから読み、必須でない項目はスキーマで省略可能にします。
+  内部の対応表（大文字の定数）と、番号での読み取り（正規表現の一致など）は対象外です。
+rule:
+  kind: binary_expression
+  all:
+    - has:
+        field: operator
+        regex: ^\?\?$
+    - has:
+        field: left
+        any:
+          - kind: member_expression
+          - kind: subscript_expression
+            not:
+              has:
+                field: index
+                kind: number
+        not:
+          has:
+            field: object
+            regex: ^[A-Z][A-Z0-9_]*$
+files:
+  - src/api/**/*.ts
+  - src/auth/browser.ts
+  - src/models.ts

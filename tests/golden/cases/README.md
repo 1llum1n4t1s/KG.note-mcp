@@ -1,14 +1,14 @@
 # 変換のゴールデンテストのケース
 
-`tests/golden/test_golden.py` が、ここにある入力を変換し、記録した出力と 1 文字ずつ比較します。期待する出力は 2026-11-30 の実装の出力を記録し、目で確認したものです。変換の規則を変えたときは、出力の差分を読んでから期待する出力を書き換えてください。
+`tests/golden/golden.test.ts` が、ここにある入力を変換し、記録した出力と 1 文字ずつ比較します。期待する出力は 2026-11-30 の実装の出力を記録し、目で確認したものです。変換の規則を変えたときは、出力の差分を読んでから期待する出力を書き換えてください。
 
 | ディレクトリ | 入力 | 期待する出力 | 変換 |
 |---|---|---|---|
-| `markdown_to_html/` | `*.md` | `*.html` | `markdown_to_html()`。要素の ID と埋め込みの仮のキーは 1, 2, 3… の連番に置き換える |
-| `html_to_markdown/` | `*.html` | `*.md` | `html_to_markdown()` |
+| `markdown_to_html/` | `*.md` | `*.html` | `markdownToHtml()`。要素の ID と埋め込みの仮のキーは 1, 2, 3… の連番に置き換える |
+| `html_to_markdown/` | `*.html` | `*.md` | `htmlToMarkdown()` |
 | `local_images/` | `*.md` | `*.json` | `note_create_from_file` が使うローカル画像の検出と、パスの置き換え |
 
-新しいケースは入力だけを置き、`uv run python -m tests.golden.golden record <ディレクトリ名>` で期待する出力を記録します。期待する出力がない入力があると、テストは失敗します。
+新しいケースは入力だけを置き、`bun tests/golden/record.ts <ディレクトリ名>` で期待する出力を記録します。期待する出力がない入力があると、テストは失敗します。
 
 ## 入力の出どころ
 
@@ -17,6 +17,8 @@
 - `html_to_markdown/line_break.html` は手で書いた（Issue #335）。先頭の 2 段落は、開発用アカウントで note.com のエディタが送った本文（2026-12-02、#335 のコメント）に `name`・`id` を付けたもの。3 つ目はエディタが空行に入れる空段落 `<p><br></p>`
 - `html_to_markdown/list_then_embed.html` は、Issue #322 の確認で開発用アカウントに公開した記事の本文を GET `/v3/notes/{key}` で読み戻したもの（2026-12-01、Issue #328）。リストの直後に埋め込みがある
 - `html_to_markdown/adjacent_ordered_lists.html` は、開発用アカウントで note.com のエディタにキーで打って作った本文の DOM（2026-12-02、#331 のコメント）。`name`・`id` は省いてある。番号付きのリストが 2 つ隣り合う
+- `html_to_markdown/text_outside_paragraph.html` と `html_to_markdown/html_comment.html` は手で書いた。段落の外の文字の直後に来るブロックと段落の外の文字どうしの境目、HTML のコメントを確かめる
+- `html_to_markdown/text_beside_blocks.html` と `html_to_markdown/inline_around_blocks.html` は手で書いた。見出しや段落の隣に書いた文字の改行と記号、ブロックを囲む `<b>`・`<strong>`・リンクなどを確かめる
 - `html_to_markdown/linked_image.html` は手で書いた（Issue #460）。`<figure>` は、開発用アカウントで確認した形（2026-12-02、#460 の本文。`rel` は `nofollow noopener`）に合わせた。最後の段落は、#460 より前の `markdown_to_html()` が書いた形
 
 ## HTML の往復
@@ -36,4 +38,4 @@
 
 `many_lists` の出力は、105 個のリストの間に空行が入り、記号が `-` と `*` の交互になります。これを `markdown_to_html()` に戻すと、105 個のリストのままです（Issue #331）。
 
-`html_to_markdown/` の `heading`・`list`・`list_item_code_block` の入力は、Issue #296 のあとに保存し直したもの（2026-12-01）。それより前に保存された形（`<li>温州みかん<p></p></li>` など）は `tests/unit/test_html_to_markdown.py` の `TestNoteStoredContentIsKept` で確認している。
+`html_to_markdown/` の `heading`・`list`・`list_item_code_block` の入力は、Issue #296 のあとに保存し直したもの（2026-12-01）。それより前に保存された形（`<li>温州みかん<p></p></li>` など）は `tests/unit/html_to_markdown.test.ts` で確認している。

@@ -79,34 +79,33 @@ note_loginをもう一度実行し、ブラウザでログインを最後まで�
 
 **症状**:
 ```
-Executable doesn't exist at /path/to/chromium
+Playwright の Chromium が入っていません。次のコマンドで入れてください: bun x playwright-core install chromium
 ```
 
 **原因**:
-- Playwrightのブラウザがインストールされていない
+- Playwright の Chromium が入っていない。プレビューと Investigator は、PC に Chrome があってもこの Chromium を使う
 
-**解決方法**:
+**解決方法**（リポジトリのフォルダーで実行）:
 ```bash
-uv run playwright install chromium
+bun x playwright-core install chromium
 ```
 
 Linux環境では追加の依存ライブラリが必要な場合があります：
 
 ```bash
-uv run playwright install-deps chromium
+bun x playwright-core install-deps chromium
 ```
 
 ### タイムアウトエラー
 
 **症状**:
 ```
-Timeout 30000ms exceeded.
+Error calling tool 'note_show_preview': Preview page load timed out: https://note.com/preview/n1234567890ab
 ```
 
 **原因**:
 - ネットワーク遅延
 - ページの読み込みが遅い
-- 要素が見つからない
 
 **解決方法**:
 - 安定したネットワーク環境で再試行
@@ -150,7 +149,7 @@ note_list_articles(status="all")
 
 **症状**:
 ```
-エラー [api_error]: 記事の取得の応答が想定と違います（note.com の仕様が変わった可能性があります）: data.key: Field required
+エラー [api_error]: 記事の取得の応答が想定と違います（note.com の仕様が変わった可能性があります）: data.key: Invalid input: expected string, received undefined
 ```
 
 **原因**:
@@ -158,7 +157,7 @@ note_list_articles(status="all")
 
 **解決方法**:
 - 利用者の操作では直りません。[問題の報告](#問題の報告)の手順で、メッセージ全体を添えて報告してください
-- 開発者は、開発用アカウントで応答を記録し直し、`src/note_mcp/api/responses.py` のモデルと `tests/fixtures/note_responses/` を合わせます（[アーキテクチャ](architecture.md)の「応答の検証（契約層）」）
+- 開発者は、開発用アカウントで応答を記録し直し、`src/api/responses.ts` のスキーマと `tests/fixtures/note_responses/` を合わせます（[アーキテクチャ](architecture.md)の「応答の検証（契約層）」）
 
 ### 画像アップロードに失敗
 
@@ -203,13 +202,16 @@ note_list_articles(status="all")
 
 **症状**:
 ```
-Failed to load session from keyring: No recommended backend was available. …
+Failed to load session from keyring: …
 ```
 
 **原因**:
-- OSのキーリング（Secret Service など）が動いていない環境で起動している
+- OSのキーリングを使えない。Linux では、libsecret が入っていないか、キーリング（Secret Service）が動いていない
 
 **解決方法**:
+
+エラーの `Setup instructions:` の手順に従ってください（[認証](../guide/authentication.md#linuxでの設定)）。画面のないサーバーなど、キーリングを用意できない環境では、セッションをファイルに保存します。
+
 ```bash
 # ファイルベースセッションを使用
 export USE_FILE_SESSION=1
@@ -234,7 +236,7 @@ export INVESTIGATOR_MODE=1
 
 **症状**:
 ```
-RuntimeError: investigator はキーリングのセッションを読みません（…）。ファイルのセッションの置き場所を指定してください。未設定: …
+CaptureError: investigator はキーリングのセッションを読みません（…）。ファイルのセッションの置き場所を指定してください。未設定: …
 ```
 
 **原因**:
@@ -263,41 +265,19 @@ Error: Failed to start capture session: APP_DATA_DIR が設定されていませ
 export APP_DATA_DIR=/path/to/captures
 ```
 
-### ポートが使用中
-
-**症状**:
-```
-Error: Failed to start capture session: Port 8080 is already accepting connections. Stop the process using it or choose another port.
-```
-
-**原因**:
-- mitmproxyのポートが既に使用されている
-
-**解決方法**:
-```
-# 別のポートを指定
-investigator_start_capture(domain="note.com", port=8081)
-```
-
 ## ログの確認
 
-note-mcp はログの設定（レベル・出力先）をしません。MCP サーバーとして動かしたときは、Python の既定どおり WARNING 以上だけが標準エラーに出ます。ログをファイルに書く機能はありません。
+ログは標準エラー出力に、警告とエラーだけが出ます。レベルや出力先を変える設定はありません。ファイルに残すときは、標準エラー出力をリダイレクトしてください。MCP クライアントから起動したサーバーのログは、クライアントが保存していることがあります。
 
-ライブラリとして呼ぶスクリプトで詳しいログを見たいときは、呼び出し側で `note_mcp` のロガーだけを設定してください：
+ログには、パスワード・cookie の値・メールアドレス・URL のクエリを出しません。
 
-```python
-import logging
+開発中に debug と info も見たいときは、`src/logger.ts` の `setLogSink` で出力先を差し替えます。
 
-handler = logging.StreamHandler()
-handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
-note_logger = logging.getLogger("note_mcp")
-note_logger.addHandler(handler)
-note_logger.setLevel(logging.DEBUG)
+```typescript
+import { setLogSink } from "./src/logger.ts";
+
+setLogSink(({ level, logger, text }) => process.stderr.write(`${level} ${logger}: ${text}\n`));
 ```
-
-テストなら `uv run pytest --log-cli-level=DEBUG` でも見られます。
-
-ルートロガーを DEBUG にする（`logging.basicConfig(level=logging.DEBUG)` など）のは避けてください。httpcore2 の DEBUG ログに note.com の応答ヘッダーがそのまま出るため、`Set-Cookie` の値が含まれることがあります。note-mcp 自身のログは、パスワード・cookie の値・メールアドレス・URL のクエリを出しません。
 
 ## 問題の報告
 
@@ -306,4 +286,4 @@ note_logger.setLevel(logging.DEBUG)
 1. 発生した問題の説明
 2. 再現手順
 3. エラーメッセージ（全文）
-4. 環境情報（OS、Pythonバージョン）
+4. 環境情報（OS、Bun のバージョン）

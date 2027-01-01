@@ -11,12 +11,12 @@ allowed-tools: Read Bash
 | 場所 | 内容 |
 |------|------|
 | `articles/` | 確認用の記事 7 本。`4-images` の 4-6 と 4-7 は、スクリプトが後から足す |
-| `scripts/visual_check.py` | 下書きの作成（`create`）、撮影（`shoot`）、削除（`delete`）。公開はしない |
+| `scripts/visual_check.ts` | 下書きの作成（`create`）、撮影（`shoot`）、削除（`delete`）。公開はしない |
 
 ## 準備
 
 - 開発用アカウントのセッションのファイル（作り方: `docs/development/testing.md` の「開発用アカウントのセッションの作成」）
-- 画面を出せる環境と、Playwright のブラウザ（`uv run playwright install chromium`）
+- 画面を出せる環境と、Playwright のブラウザ（`bun x playwright-core install chromium`）
 - 作業用のディレクトリ。リポジトリの外を指定する（中を指定すると例外になる）
 
 ```bash
@@ -36,7 +36,7 @@ export NOTE_MCP_E2E_DEV_USER=<開発用アカウントのユーザー名>
 1. 下書きを作る。取得した本文をそのまま保存し直し、変わらないことも確かめる
 
    ```bash
-   uv run python .claude/skills/visual-check/scripts/visual_check.py create <作業用のディレクトリ>
+   bun --no-env-file .claude/skills/visual-check/scripts/visual_check.ts create <作業用のディレクトリ>
    ```
 
    「下書きはすべて作りましたが、次の問題があります」で終わったときは、その内容を報告に入れ、手順 2 へ進む。それ以外の例外なら、手順 5 で作った分を消す
@@ -44,7 +44,7 @@ export NOTE_MCP_E2E_DEV_USER=<開発用アカウントのユーザー名>
 2. 撮影する。ブラウザのウィンドウが開く。スクリーンショットは `<作業用のディレクトリ>/screenshots/<記事の名前>-<連番>.png` に保存される
 
    ```bash
-   uv run python .claude/skills/visual-check/scripts/visual_check.py shoot <作業用のディレクトリ>
+   bun --no-env-file .claude/skills/visual-check/scripts/visual_check.ts shoot <作業用のディレクトリ>
    ```
 
 3. スクリーンショットを、Read で 1 枚ずつ、すべて読む。まとめて縮小した画像では細部が読めない。連番の隣り合う画像は、端が少し重なっている
@@ -52,7 +52,7 @@ export NOTE_MCP_E2E_DEV_USER=<開発用アカウントのユーザー名>
 5. 人の確認が終わったら、下書きを消す
 
    ```bash
-   uv run python .claude/skills/visual-check/scripts/visual_check.py delete <作業用のディレクトリ>
+   bun --no-env-file .claude/skills/visual-check/scripts/visual_check.ts delete <作業用のディレクトリ>
    ```
 
 ## 見る観点

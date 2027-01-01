@@ -1,0 +1,14 @@
+id: no-skip-in-e2e-ts
+valid:
+  - throw new Error("session expired")
+  - test("x", async () => {})
+  - test.each(cases)("%s", run)
+  - list.skip(1)
+invalid:
+  - test.skip("x", () => {})
+  - test.skipIf(!username)("x", () => {})
+  - test.if(ready)("x", () => {})
+  - test.todo("x")
+  - describe.skip("x", () => {})
+  - it.skip("x", () => {})
+  - test.concurrent.skip("x", () => {})

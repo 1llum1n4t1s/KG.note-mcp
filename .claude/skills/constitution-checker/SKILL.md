@@ -24,53 +24,48 @@ allowed-tools: Read Glob Grep Bash
 #### Article 1: Test-First Imperative
 
 - [ ] テストファイルが実装ファイルより先に作成されているか
-- [ ] テストファイルと実装ファイルが1:1で対応しているか
+- [ ] テストファイルと実装ファイルが対応しているか（`src/auth/session.ts` と `tests/unit/session.test.ts` など）
 - [ ] テストが失敗状態（Red）から開始されているか
-
-```bash
-# テストファイルの存在確認
-uv run pytest --collect-only
-```
 
 #### Article 5: Code Quality Standards
 
-- [ ] ruff check がエラーなしで通過するか
-- [ ] ruff format で差分が発生しないか
-- [ ] mypy がエラーなしで通過するか
+- [ ] Biome（lint と整形）がエラーなしで通過するか
+- [ ] tsc がエラーなしで通過するか
+- [ ] ast-grep の規則と、その検査が通過するか
 
 ```bash
 # 品質チェックの実行
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy .
+bun run check
 ```
 
 #### Article 6: Data Accuracy Mandate
 
 - [ ] マジックナンバーが直接埋め込まれていないか
 - [ ] ハードコードされた文字列がないか
-- [ ] 暗黙的なフォールバック（`= "default"` 等）がないか
+- [ ] 暗黙的なフォールバック（`?? "default"` 等）がないか
 
 ```bash
-# ハードコード検出（ヒューリスティック）
-grep -rn "= 30\|= 60\|= 100" --include="*.py" src/
-grep -rn '= "default"\|= "none"' --include="*.py" src/
+# ハードコード・既定値の検出（ヒューリスティック）
+rg -n '\b(30|60|100)(_?000)?\b' -g '*.ts' src/
+rg -n '(\?\?|\|\|) ["0-9]' -g '*.ts' src/
 ```
+
+note.com の応答を読む場所の `?? 既定値` は、ast-grep の `no-default-get-ts` が止めます。
 
 #### Article 7: DRY Principle
 
 - [ ] 同一ロジックが複数箇所に存在しないか
 - [ ] 類似コードが3回以上繰り返されていないか
 
-#### Article 9: Python Type Safety Mandate
+#### Article 9: TypeScript Type Safety Mandate
 
-- [ ] すべての関数に型アノテーションがあるか
-- [ ] 戻り値に型アノテーションがあるか
-- [ ] `Any` 型の使用が最小限か
+- [ ] すべての関数の引数と戻り値に型注釈があるか
+- [ ] `any`・非 null アサーション（`!`）を使っていないか（Biome が止める）
+- [ ] `@ts-ignore`・`@ts-expect-error`・`biome-ignore` を足していないか
 
 ```bash
-# 型アノテーションなし関数の検出
-grep -rn "def .*(" --include="*.py" src/ | grep -v ":"
+# 型・lint の検査の抑止を検出
+rg -n '@ts-ignore|@ts-expect-error|@ts-nocheck|biome-ignore' -g '*.ts' src/ tests/
 ```
 
 #### Article 11: Naming Convention Compliance
@@ -87,13 +82,13 @@ grep -rn "def .*(" --include="*.py" src/ | grep -v ":"
 #### Article 3: MCP Protocol Compliance
 
 - [ ] MCPツールにスキーマ定義があるか
-- [ ] 入力がPydanticモデルで検証されているか
+- [ ] 入力がzodスキーマで検証されているか
 - [ ] エラーレスポンスが適切な形式か
 
-#### Article 10: Python Docstring Standards
+#### Article 10: TSDoc Standards
 
-- [ ] 公開関数にdocstringがあるか
-- [ ] Google-style形式を使用しているか
+- [ ] 公開する関数とクラスにTSDocがあるか
+- [ ] コードから分からない制約と理由を書いているか
 
 ## 実行プロセス
 
@@ -101,10 +96,10 @@ grep -rn "def .*(" --include="*.py" src/ | grep -v ":"
 
 ```bash
 # 全品質チェック
-uv run ruff check --fix . && uv run ruff format . && uv run mypy .
+bun run check
 
-# テスト実行
-uv run pytest
+# テスト実行（e2e を除く）
+bun run test
 ```
 
 ### 2. 手動チェック項目の確認
@@ -126,13 +121,13 @@ uv run pytest
 - [✓] Article 5: Code Quality Standards
 - [✓] Article 6: Data Accuracy Mandate
 - [✓] Article 7: DRY Principle
-- [✓] Article 9: Python Type Safety Mandate
+- [✓] Article 9: TypeScript Type Safety Mandate
 - [✓] Article 11: Naming Convention Compliance
 
 ### 推奨項目
 - [✓] Article 2: Documentation Integrity
 - [✓] Article 3: MCP Protocol Compliance
-- [✓] Article 10: Python Docstring Standards
+- [✓] Article 10: TSDoc Standards
 
 ### 総合判定: PASS / FAIL
 ```

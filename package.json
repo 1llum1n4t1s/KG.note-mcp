@@ -1,0 +1,38 @@
+{
+  "name": "note-mcp",
+  "version": "0.2.0",
+  "description": "MCP server for managing note.com articles",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "note-mcp": "src/main.ts"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "scripts": {
+    "start": "bun --no-env-file src/main.ts",
+    "test": "bun test --timeout 60000 tests/unit tests/integration tests/contract tests/golden",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "rules": "ast-grep test && ast-grep scan",
+    "check": "bun run lint && bun run typecheck && bun run rules"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "entities": "^8.1.0",
+    "markdown-it": "^15.3.0",
+    "playwright-core": "^1.66.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "^0.51.4",
+    "@biomejs/biome": "^2.6.12",
+    "@types/bun": "^1.5.0",
+    "@types/markdown-it": "^14.2.0",
+    "typescript": "^7.1.2"
+  }
+}

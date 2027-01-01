@@ -1,8 +1,9 @@
 ---
 paths:
-  - "tests/**/*.py"
+  - "tests/**/*.ts"
   - "docs/**/*.md"
-  - "src/note_mcp/api/embeds.py"
+  - "src/api/embeds.ts"
+  - "src/api/embed_urls.ts"
   - ".claude/skills/visual-check/articles/*.md"
 ---
 

@@ -1,0 +1,42 @@
+id: no-root-logging-ts
+snapshots:
+  "console.error(\"x\", error)":
+    labels:
+    - source: console.error
+      style: primary
+      start: 0
+      end: 13
+    - source: console
+      style: secondary
+      start: 0
+      end: 7
+  console.log("x"):
+    labels:
+    - source: console.log
+      style: primary
+      start: 0
+      end: 11
+    - source: console
+      style: secondary
+      start: 0
+      end: 7
+  "console[\"warn\"](\"x\")":
+    labels:
+    - source: console["warn"]
+      style: primary
+      start: 0
+      end: 15
+    - source: console
+      style: secondary
+      start: 0
+      end: 7
+  promise.catch(console.error):
+    labels:
+    - source: console.error
+      style: primary
+      start: 14
+      end: 27
+    - source: console
+      style: secondary
+      start: 14
+      end: 21

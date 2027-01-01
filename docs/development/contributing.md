@@ -6,100 +6,85 @@ note-mcpへのコントリビューション方法を説明します。
 
 ### 前提条件
 
-- Python 3.13以上
-- uv（パッケージマネージャー）
+- [Bun](https://bun.com/docs/installation) 1.5以上
 
 ### セットアップ手順
 
 ```bash
 # リポジトリのクローン
-git clone https://github.com/drillan/note-mcp.git
-cd note-mcp
+git clone https://github.com/1llum1n4t1s/KG.note-mcp.git
+cd KG.note-mcp
 
 # 依存関係のインストール
-uv sync --all-groups
+bun install
 
 # Playwrightブラウザのインストール
-uv run playwright install chromium
+bun x playwright-core install chromium
 ```
 
 ## コード品質
 
 ### Linter・フォーマッター
 
-ruffを使用してコードスタイルを統一しています。
+Biomeを使用してコードスタイルを統一しています。
 
 ```bash
-# Lintチェック
-uv run ruff check .
+# Lint とフォーマットのチェック
+bun run lint
 
-# 自動修正
-uv run ruff check --fix .
-
-# フォーマット
-uv run ruff format .
+# 自動修正とフォーマット
+bun run lint:fix
 ```
+
+`biome-ignore` で抑制するときは、理由を書いてください。
 
 ### 型チェック
 
-mypyで型チェックを行います。
+TypeScriptで型チェックを行います。
 
 ```bash
-uv run mypy .
+bun run typecheck
 ```
 
 ### ast-grep の検査
 
-ruff で表せない規則を `rules/` に置き、ast-grep で検査します。今は、次の書き方を禁じています。
+Biome で表せない規則を `rules/` に置き、ast-grep で検査します。今は、次の書き方を禁じています。
 
-- `rules/no-default-get.yml`: note.com の応答を読むモジュール（`src/note_mcp/api/`、`src/note_mcp/auth/browser.py`、`src/note_mcp/models.py`）での、既定値付きの `.get(キー, 既定値)`。応答は `api/responses.py` のモデルで検証してから読みます
-- `rules/no-skip-in-e2e.yml`: `tests/e2e/` での skip（`pytest.skip`・`pytest.importorskip`・`pytest.mark.skip`・`pytest.mark.skipif`）。e2e の失敗は skip ではなくエラーにします
-- `rules/no-literal-e2e-title.yml`: `tests/e2e/` での、`[E2E-TEST` を含む文字列。e2e の下書きのタイトルは `tests/e2e/helpers/titles.py` の `e2e_title` だけで作り、プレフィックスで e2e の下書きをすべて見分けられるようにします
-- `rules/no-root-logging.yml`: `src/` での、`logging.basicConfig` と、`logging.warning` などのモジュール関数の呼び出し。どちらもプロセス全体のルートロガーを変えるためで、ログはモジュールの `logging.getLogger(__name__)` に出します
+- `rules/no-default-get-ts.yml`: note.com の応答を読むモジュール（`src/api/`、`src/auth/browser.ts`、`src/models.ts`）での、`項目 ?? 既定値`。応答は `src/api/responses.ts` のスキーマで検証してから読みます
+- `rules/no-skip-in-e2e-ts.yml`: `tests/e2e/` での skip（`test.skip`・`test.skipIf`・`test.if`・`test.todo` など）。e2e の失敗は skip ではなくエラーにします
+- `rules/no-literal-e2e-title-ts.yml`: `tests/e2e/` での、`[E2E-TEST` を含む文字列。e2e の下書きのタイトルは `tests/e2e/helpers/titles.ts` の `e2eTitle` だけで作り、プレフィックスで e2e の下書きをすべて見分けられるようにします
+- `rules/no-root-logging-ts.yml`: `src/` での `console`。標準出力に書くと MCP の通信が壊れるためで、ログはモジュールの `getLogger`（`src/logger.ts`）に出します
 
 ```bash
-# 規則の検査
-uv run ast-grep scan
-
-# 規則そのもののテスト（rule-tests/）
-uv run ast-grep test
+# 規則そのもののテスト（rule-tests/）と、規則の検査
+bun run rules
 ```
-
-ruff では `BLE`（広すぎる except）・`TRY`（例外の扱い）・`RET`（return の書き方）も有効にしています。`# noqa` で抑制するときは、理由をコメントに書いてください。
 
 ### コミット前のチェック
 
 すべてのコードはコミット前に以下のチェックを通過する必要があります：
 
 ```bash
-uv run ruff check --fix . && uv run ruff format . && uv run mypy . && uv run ast-grep scan
+bun run lint:fix && bun run check
 ```
+
+`bun run check` は、`lint`・`typecheck`・`rules` を順に実行します。
 
 ## テスト
 
 ### テストの実行
 
 ```bash
-# e2e 以外の全テストを実行（e2e は deselected になる）
-uv run pytest
+# e2e 以外の全テストを実行
+bun run test
 
-# 詳細出力
-uv run pytest -v
-
-# 特定のテストを実行
-uv run pytest tests/unit/test_file.py::test_function -v
+# 特定のテストを実行（-t は名前の正規表現）
+bun test tests/unit/file_parser.test.ts -t "title"
 ```
 
-### テストのマーカー
+どれもリポジトリの直下で実行します。ほかのフォルダーから実行すると、エラーで止まります。新しいテストファイルの先頭には `import "../isolation.ts";` を書きます（[e2e 以外のテストの遮断](testing.md#e2e-以外のテストの遮断)）。
 
-特定のテストにはマーカーが付いています：
-
-```bash
-# 認証が必要なテストをスキップ
-uv run pytest -m "not requires_auth"
-```
-
-E2Eテストは `uv run pytest` では走りません。開発用アカウントで `scripts/run_e2e_dev.sh` から走らせます（詳細: [テスト](testing.md)）。
+E2Eテストは `bun run test` では走りません。開発用アカウントで `scripts/run_e2e_dev.sh` から走らせます（詳細: [テスト](testing.md)）。
 
 ## Investigatorモード
 
@@ -119,14 +104,19 @@ Investigatorモードは手元の PC で直接動かします。起動の手順�
 ## プロジェクト構造
 
 ```
-note-mcp/
-├── src/note_mcp/      # ソースコード
+KG.note-mcp/
+├── src/               # ソースコード（構成: architecture.md）
 ├── tests/             # テストコード
 ├── docs/              # ドキュメント
-├── scripts/           # 開発用スクリプト（scripts/run_e2e_dev.sh、scripts/merge-pr.sh など）
+├── rules/             # ast-grep の規則
+├── rule-tests/        # ast-grep の規則のテスト
+├── scripts/           # 開発用スクリプト（scripts/run_e2e_dev.sh、scripts/merge-pr.sh）
 ├── CHANGELOG.md       # 利用者に影響する変更の履歴
-├── pyproject.toml     # プロジェクト設定（バージョンもここだけに書く）
-└── uv.lock            # 依存関係ロック
+├── package.json       # 依存関係とコマンド（バージョンもここだけに書く）
+├── bun.lock           # 依存関係ロック
+├── bunfig.toml        # テストの前に読み込む遮断の設定
+├── biome.json         # Lint とフォーマットの設定
+└── tsconfig.json      # 型チェックの設定
 ```
 
 ## コントリビューションの流れ
@@ -149,16 +139,16 @@ git checkout -b feat/123-your-feature-name
 - コードを変更
 - テストを追加
 - ドキュメントを更新
-- 利用者に影響する変更なら `CHANGELOG.md` に 1 行追加（[バージョンと変更履歴](#version-and-changelog)）
+- 利用者に影響する変更なら `CHANGELOG.md` に 1 行追加（[バージョンと変更履歴](#バージョンと変更履歴)）
 
 ### 4. コミット
 
 ```bash
 # 品質チェック
-uv run ruff check --fix . && uv run ruff format . && uv run mypy . && uv run ast-grep scan
+bun run lint:fix && bun run check
 
 # テスト
-uv run pytest
+bun run test
 
 # コミット
 git commit -m "feat: add your feature"
@@ -202,7 +192,7 @@ superpowers は、Claude Code の公式マーケットプレイスから導入�
 claude plugin install superpowers@claude-plugins-official
 ```
 
-`/ship` は PR を作り、レビューの指摘や CI の失敗に対応し続けますが、マージはしません。重複コードを調べる `refactor-scan` には `similarity-py`（`cargo install similarity-py`）も必要です。
+`/ship` は PR を作り、レビューの指摘や CI の失敗に対応し続けますが、マージはしません。重複コードを調べる `refactor-scan` には `similarity-ts`（`cargo install similarity-ts`）も必要です。
 
 ## コミットメッセージ
 
@@ -224,14 +214,11 @@ fix: handle session expiration
 docs: update authentication guide
 ```
 
-(version-and-changelog)=
 ## バージョンと変更履歴
 
 ### バージョンを書く場所
 
-バージョンは `pyproject.toml` の `version` だけに書きます。`note_mcp.__version__` はインストール済みパッケージの情報から読み、MCP の `initialize` の応答（`serverInfo.version`）も同じ値を返します。
-
-開発用のインストールでは、`pyproject.toml` の値を変えても、`uv sync` を実行するまで `__version__` は古い値のままです。値を変えたら `uv sync` を実行し、更新された `uv.lock` も一緒にコミットしてください。値の一致は `tests/integration/test_version.py` で確認しています。
+バージョンは `package.json` の `version` だけに書きます。`src/version.ts` がこの値を読み、MCP の `initialize` の応答（`serverInfo.version`）も同じ値を返します。
 
 ### バージョンの上げ方
 
@@ -250,7 +237,7 @@ docs: update authentication guide
 
 | 分類 | 書く変更 |
 |------|---------|
-| 互換性のない変更 | ツールの引数と出力、CLI の引数、環境変数、公開関数の引数と戻り値など、利用者が使い方を直す必要が出るかもしれない変更 |
+| 互換性のない変更 | ツールの引数と出力、CLI の引数、環境変数など、利用者が使い方を直す必要が出るかもしれない変更 |
 | 追加 | 新しい機能 |
 | 変更 | 既存の機能の、使い方を直さなくてよい変更 |
 | 修正 | 不具合の修正 |
@@ -268,49 +255,40 @@ docs: update authentication guide
 
 | 種類 | 形式 | 例 |
 |------|------|-----|
-| クラス | PascalCase | `SessionManager` |
-| 関数・変数 | snake_case | `get_article` |
-| 定数 | UPPER_SNAKE_CASE | `MAX_FILE_SIZE` |
+| クラス・型 | PascalCase | `SessionManager` |
+| 関数・変数 | camelCase | `getArticle` |
+| 定数 | UPPER_SNAKE_CASE | `MAX_IMAGE_SIZE` |
+| ファイル | snake_case | `file_session.ts` |
+| MCP ツールの名前と引数 | snake_case | `note_get_article` |
 
-### 型アノテーション
+### 型
 
-すべての関数・メソッドに型アノテーションを付けます：
+関数の引数と、公開する関数の戻り値に型を書きます。`any` は使いません：
 
-```python
-def get_article(article_id: str) -> dict[str, Any]:
-    ...
+```typescript
+export async function getArticle(session: Session, articleId: string): Promise<Article> {
+  // ...
+}
 ```
 
-### Docstring
+### TSDoc
 
-Google-style形式を使用します：
+公開する関数・クラスには、英語で TSDoc を書きます。型から分かることは書かず、送出するエラーなど、呼ぶ側に要ることを書きます：
 
-```python
-def create_draft(title: str, body: str) -> str:
-    """下書き記事を作成します。
-
-    Args:
-        title: 記事のタイトル
-        body: 記事の本文（Markdown形式）
-
-    Returns:
-        作成された記事のID
-
-    Raises:
-        NoteAPIError: API呼び出しに失敗した場合
-    """
-    ...
+```typescript
+/**
+ * Deletes a draft.
+ *
+ * @throws NoteAPIError If the article is no draft, cannot be read, or note.com refuses
+ */
+export async function deleteDraft(session: Session, articleKey: string): Promise<DeleteResult> {
+  // ...
+}
 ```
 
 ## ドキュメント
 
-### ドキュメントのビルド
-
-```bash
-uv run make -C docs html
-```
-
-ビルドされたドキュメントは`docs/_build/html/`に出力されます。
+ドキュメントは GitHub でそのまま読む Markdown です。ビルドはしません。書き方は `.claude/docs.md` にあります。
 
 ### ドキュメント構造
 

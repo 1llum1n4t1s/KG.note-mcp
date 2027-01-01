@@ -12,53 +12,59 @@ note-mcpはnote.comへの認証をブラウザ経由で行い、セッション�
 note.comにログインしてください
 ```
 
-1. Chromiumブラウザが起動し、note.comのログインページが表示されます
+1. PCに入っているChromeが起動し、note.comのログインページが表示されます
 2. 手動でログイン情報を入力します（メールアドレス/パスワード、またはソーシャルログイン）
 3. ログイン完了後、セッション情報が自動的に保存されます
 4. ブラウザは自動的に閉じられます
 
-タイムアウトはデフォルトで300秒（5分）です。
+タイムアウトはデフォルトで300秒（5分）です。途中でブラウザを閉じると、時間切れを待たずにエラーになります（Chromeの場合は数秒かかります。Chromeが更新などで自分を起動し直すことがあり、閉じられたのかどうかを確かめるためです）。ログインが受け付けられた後に閉じたときは、そのログインを保存します。
+
+Chromeは、ログイン専用の一時プロファイルで起動します。普段使っているプロファイルは開かず、そのCookieも読みません。
+
+- ログイン以外のページへ移るまでは、開いているページのURLだけを見て、画面を操作しません。Playwrightが起動するChromiumでは、ログインページのreCAPTCHAを操作できないことがあったためです
+- ログインが終わるか失敗すると、Chromeを閉じて一時プロファイルを削除します。サーバーが強制終了されて残ったときは、次にログイン用のChromeを開くときに、残ったChromeを閉じて一時プロファイルを削除します（Chromeが終わらないときや、ファイルが使用中で消せないときは、その次に開くときにもう一度試します）
+- Chromeが見つからないときは、PlaywrightのChromium（`bun x playwright-core install chromium` で入れる）を使います
 
 ログインしたかどうかは、ブラウザの cookie を note.com のユーザー情報の API（`GET /api/v1/current_user`）に送って判定します。
 
 - ログインの途中でロゴを押すなどして、ログイン以外の note.com のページへ移っても、ログインしていなければ待ち続けます。ログインのページに戻って続けてください
+- ログインのページとみなすのは、パスの最初の区切りが `login`、`signup`、`auth`、`oauth` のどれかと一致するページです（`/login`、`/signup/form` など）
 - 問い合わせるのは、ログイン以外のページへ移ったときと、そのページに留まっている間の30秒ごとです
 - 通信の失敗や HTTP 5xx など、「ログインしていない」以外の失敗は、そのままエラーにして終わります
 
-保存済みのセッションがあると、その cookie をブラウザに入れて同じように判定します。
+保存済みのセッションがあると、先にその cookie を同じように判定します。
 
-- 受け付けられれば、ログインのページを開かずに、そのアカウントのセッションを保存し直します
-- 「ログインしていない」という応答なら、cookie を消してログインのページを開きます。`note_logout` は要りません
+- 受け付けられれば、ログインのページを開かずに（Chrome があるときは、ブラウザ自体を開かずに）、そのアカウントのセッションを保存し直します
+- 「ログインしていない」という応答なら、その cookie を使わずにログインのページを開きます。`note_logout` は要りません
 - それ以外の失敗は、そのままエラーにします
 
 ### 自動ログイン（E2Eテスト用）
 
-`login_with_browser` に認証情報を渡すと、自動ログインを行います：
+`src/auth/browser.ts` の `loginWithBrowser` に認証情報を渡すと、PlaywrightのChromiumで自動ログインを行います：
 
-```python
-from note_mcp.auth.browser import login_with_browser
-from note_mcp.auth.session import SessionManager
+```typescript
+import { loginWithBrowser } from "./src/auth/browser.ts";
+import { SessionManager } from "./src/auth/session.ts";
 
-# 認証情報を指定して自動ログイン
-session = await login_with_browser(
-    credentials=("username", "password")
-)
+// 認証情報を指定して自動ログイン
+const session = await loginWithBrowser({
+  credentials: { username: "user@example.com", password: "password" },
+});
 
-# login_with_browser は保存しないので、必要なら呼び出し側で保存する
-SessionManager().save(session)
+// loginWithBrowser は保存しないので、必要なら呼び出し側で保存する
+await new SessionManager().save(session);
 ```
 
-`login_with_browser` はログインしたセッションを返すだけで、保存しません。保存してよいかを確かめてから、呼び出し側が `SessionManager().save(session)` で保存します。`note_login` はログインのあとに保存します。E2E テストは、セッションの持ち主が開発用アカウントのときだけ保存します（[テストガイド](../development/testing.md)）。
+`loginWithBrowser` はログインしたセッションを返すだけで、保存しません。保存してよいかを確かめてから、呼び出し側が `SessionManager` の `save` で保存します。`note_login` はログインのあとに保存します。E2E テストは、セッションの持ち主が開発用アカウントのときだけ保存します（[テストガイド](../development/testing.md)）。
 
-環境変数 `NOTE_USERNAME` と `NOTE_PASSWORD` を読むのは E2E テストだけで、`login_with_browser` と `note_login` は読みません。設定するのは開発用アカウントの認証情報に限ります。開発用アカウントのセッションの作り方と、認証情報の扱いは[テストガイド](../development/testing.md#dev-account-session)を参照してください。
+環境変数 `NOTE_USERNAME` と `NOTE_PASSWORD` を読むのは E2E テストだけで、`loginWithBrowser` と `note_login` は読みません。設定するのは開発用アカウントの認証情報に限ります。開発用アカウントのセッションの作り方と、認証情報の扱いは[テストガイド](../development/testing.md#開発用アカウントのセッションの作成)を参照してください。
 
-**注意**: 自動ログイン中にreCAPTCHAや二段階認証（2FA）が検出された場合、`LoginError`例外が発生します。この場合は手動でログインし、セッションを保存してください。
+> [!NOTE]
+> 自動ログイン中にreCAPTCHAや二段階認証（2FA）が検出されると、`LoginError` を送出します。この場合は手動でログインし、セッションを保存してください。
 
-(loginerror-exception)=
+#### LoginError のエラーコード
 
-#### LoginError例外
-
-自動ログイン時に以下の状況で`LoginError`例外が発生します：
+自動ログインでは、次の状況で `LoginError` を送出します：
 
 | エラーコード | 説明 | 対処法 |
 |-------------|------|--------|
@@ -68,14 +74,18 @@ SessionManager().save(session)
 | `LOGIN_TIMEOUT` | ログインがタイムアウト | 認証情報を確認するか、手動でログイン |
 | `FORM_NOT_FOUND` | ログインフォームが見つからない | ページの読み込み状態を確認 |
 
-```python
-from note_mcp.models import LoginError
+手動ログインでは、`BROWSER_CLOSED`（終わる前にChromeが閉じられた）と `BROWSER_START_FAILED`（Chromeを起動できない）があります。
 
-try:
-    session = await login_with_browser(credentials=("user", "pass"))
-except LoginError as e:
-    print(f"ログイン失敗: {e.code}")
-    print(f"対処法: {e.resolution}")
+```typescript
+import { LoginError } from "./src/errors.ts";
+
+try {
+  await loginWithBrowser({ credentials: { username: "user@example.com", password: "password" } });
+} catch (error) {
+  if (!(error instanceof LoginError)) throw error;
+  console.error(`ログイン失敗: ${error.code}`);
+  console.error(`対処法: ${error.resolution}`);
+}
 ```
 
 ### 認証状態の確認
@@ -103,6 +113,8 @@ except LoginError as e:
 
 保存されているセッション情報がすべて削除されます。キーリングでは、削除した後にセッションが残っていないことを確認します。残っているときや確認できないときは「ログアウトしました。」と返さず、エラーにします。
 
+`note_show_preview`で開いたブラウザが残っていれば、削除した後に閉じます。
+
 ## セッション管理
 
 ### セキュアストレージ
@@ -115,6 +127,12 @@ except LoginError as e:
 | Windows | Credential Manager |
 | Linux | Secret Service（GNOME Keyring など） |
 
+キーリングでのサービス名は `note-mcp-bun` です。Python版（drillan/note-mcp）が使う `note-mcp` は、読まず、消しません。
+
+Windowsの資格情報マネージャーは1件に2560バイトまでしか入らないため、長いセッションは `session` の1件と、`session.a.0` のような名前の最大8件に分けて保存します。合わせて約19,800バイトが上限で、超えるときは保存せずにエラーにします。`note_logout` はこれらをまとめて削除します。
+
+Windowsでは、複数のサーバーの保存と削除を1つずつ行うために、`~/.note-mcp/keyring.lock` というファイルを作ります。中身は空で、`NOTE_MCP_DATA_DIR` を設定していても場所は変わりません。ほかのサーバーの保存や削除が10秒待っても終わらないときは、エラーになります。このファイルが壊れているか開けないときは、`The lock file <パス> cannot be used: …` というエラーになります。消してかまいません。次に保存か削除をするときに作り直します。
+
 ### 保存される情報
 
 - 認証Cookie（`_note_session_v5`など）
@@ -124,16 +142,18 @@ except LoginError as e:
 
 ### Linuxでの設定
 
-Linuxではkeyring backendが必要です：
+Linuxでは、libsecretと、Secret Serviceを提供するキーリングが必要です：
 
 ```bash
 # Ubuntu/Debian
-sudo apt install gnome-keyring
+sudo apt install libsecret-1-0 gnome-keyring
 ```
+
+サーバーは、キーリングのロックが解除されたデスクトップのセッションで動かします。デスクトップの無いサーバーでは、次の「ファイルベースのセッション」を使います。
 
 ### ファイルベースのセッション
 
-keyringの代わりにファイルにセッションを保存するときは、次を設定します。開発用アカウントのe2e（`scripts/run_e2e_dev.sh`）とInvestigatorモードはこの方法を使い、キーリング（本番のセッションがあることがある）を読みません。keyringが利用できない環境でも使えます。
+キーリングの代わりにファイルにセッションを保存するときは、次を設定します。開発用アカウントのe2e（`scripts/run_e2e_dev.sh`）とInvestigatorモードはこの方法を使い、キーリング（本番のセッションがあることがある）を読みません。キーリングが利用できない環境でも使えます。
 
 ```bash
 export USE_FILE_SESSION=1
@@ -154,7 +174,7 @@ export NOTE_MCP_DATA_DIR=/path/to/data
 
 保存では、同じディレクトリの一時ファイル（`session.json.` で始まる名前、権限 600）に書いてから `session.json` と置き換えます。`session.json` がシンボリックリンクなら、リンクが通常のファイルに置き換わり、リンク先は変わりません。保存中にプロセスが強制終了されると、一時ファイルが残ることがあります。このファイルにも cookie が入っているので、残っていたら削除してください。
 
-600 と 700 の権限が効くのは POSIX（Linux、macOS）だけです。権限の設定を受け付けても反映しないファイルシステムでは例外にならず、権限が広いまま保存されます。Windows では `session.json` 自体の権限を制限しないので、自分だけが読めるディレクトリを `NOTE_MCP_DATA_DIR` に指定してください（Python の文書によると、新しく作るディレクトリは Windows でも現在のユーザーと管理者だけに制限されます。動作は未確認です）。
+600 と 700 の権限が効くのは POSIX（Linux、macOS）だけです。権限の設定を受け付けても反映しないファイルシステムでは例外にならず、権限が広いまま保存されます。Windows では `session.json` も、新しく作るディレクトリも、親ディレクトリの権限を引き継ぎます。自分だけが読めるディレクトリを `NOTE_MCP_DATA_DIR` に指定してください。
 
 ### Investigatorモード
 
@@ -176,20 +196,26 @@ Investigatorモードはキーリングのセッションを読みません。`U
 ### 認証が失敗する
 
 1. **タイムアウト**: ログインに5分以上かかった場合、再度実行してください
-2. **ブラウザが起動しない**: Playwrightのインストールを確認してください
+2. **ブラウザが起動しない**: PCに入っているChromeを単独で起動できるか確認してください。Chromeがない場合は、Playwrightのインストールを確認してください
    ```bash
-   uv run playwright install chromium
+   bun x playwright-core install chromium
    ```
-3. **Keyringエラー**: Linuxの場合、上記のkeyring backendをインストールしてください
 
-### セッションが保存されない
+### セッションを保存・読み込みできない
 
-1. Keyringのバックエンドを確認：
-   ```python
-   import keyring
-   print(keyring.get_keyring())
-   ```
-2. バックエンドが`keyrings.alt.file.PlaintextKeyring`の場合、セキュアなバックエンドをインストールしてください
+キーリングを使えないと、ツールは次の形のエラーを返します。`Setup instructions` に、その OS での直し方が並びます。
+
+```
+Error calling tool 'note_check_auth': Failed to load session from keyring: ...
+
+OS: Linux 6.8.0
+Backend: libsecret
+
+Setup instructions:
+  - Install libsecret and a keyring (Ubuntu/Debian): sudo apt install libsecret-1-0 gnome-keyring
+  - Run the server in a desktop session in which the keyring is unlocked
+  - Where no keyring is available (a headless server), set USE_FILE_SESSION=1 to store the session in a file that only you can read; the login cookies in it are not encrypted
+```
 
 ### 毎回ログインが必要
 
@@ -203,7 +229,7 @@ Investigatorモードはキーリングのセッションを読みません。`U
 エラー [session_corrupted]: 保存済みのセッションが壊れています（/home/user/.note-mcp/session.json）: ...。note_logoutで削除してから、note_loginでログインし直してください。
 ```
 
-括弧の中は、ファイルのパスか、キーリングのサービス名（`キーリング: note-mcp`）です。`note_logout` は壊れたセッションも中身を読まずに削除できるので、`note_logout` のあとで `note_login` を実行してください。
+括弧の中は、ファイルのパスか、キーリングのサービス名（`キーリング: note-mcp-bun`）です。`note_logout` は壊れたセッションも中身を読まずに削除できるので、`note_logout` のあとで `note_login` を実行してください。
 
 ## セキュリティ
 
