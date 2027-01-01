@@ -28,7 +28,39 @@ note.com記事管理用MCPサーバー。AIアシスタント（Claude Code, Cla
 
 ## Installation
 
-[Bun](https://bun.com/docs/installation) 1.5 以降を入れてから、リポジトリをクローンします。
+[Bun](https://bun.com/docs/installation) 1.5 以降を入れてから、次のどちらかの方法で使います。
+
+### 最新版を直接使う（クローン不要）
+
+GitHub の最新版を、Bun が取得して起動します。先にターミナルで次のコマンドを実行します。
+
+```bash
+# サーバーを取得して、起動できるか確かめる（使い方が表示される）
+bun x github:1llum1n4t1s/KG.note-mcp --help
+
+# プレビューと、Chrome の無い PC でのログインに使うブラウザ
+bun x playwright-core install chromium
+```
+
+MCPクライアントの設定ファイルに、以下を追加します。[Toolport](https://toolport.app/) などの画面で登録するときは、同じ `command`・`args`・`env` を入力します。
+
+```json
+{
+  "mcpServers": {
+    "note-mcp": {
+      "command": "bun",
+      "args": ["x", "github:1llum1n4t1s/KG.note-mcp"],
+      "env": { "BUN_OPTIONS": "--no-env-file" }
+    }
+  }
+}
+```
+
+新しい版は、およそ 1 日に 1 回、起動したときに自動で取得されます。詳細は[クイックスタートガイド](docs/quickstart.md#最新版を直接使う)を参照してください。
+
+### クローンして使う
+
+使う版を自分で決めるときと、コードを変えるときの方法です。更新は `git pull` と `bun install` で行います。
 
 ```bash
 git clone https://github.com/1llum1n4t1s/KG.note-mcp.git
@@ -41,7 +73,7 @@ bun x playwright-core install chromium
 
 ## Configuration
 
-MCPクライアントの設定ファイルに以下を追加します。詳細は[クイックスタートガイド](docs/quickstart.md#設定)を参照してください。
+クローンして使うときは、MCPクライアントの設定ファイルに以下を追加します。詳細は[クイックスタートガイド](docs/quickstart.md#設定)を参照してください。
 
 ### 基本設定
 

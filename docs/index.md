@@ -53,6 +53,8 @@ note-mcpは、AIアシスタント（Claude Code、Claude Desktop、Antigravity 
 
 ### インストール
 
+クローンせずに GitHub の最新版を直接使う方法は、[クイックスタートガイド](quickstart.md#最新版を直接使う)にあります。ここでは、クローンして使う方法を示します。
+
 ```bash
 git clone https://github.com/1llum1n4t1s/KG.note-mcp.git
 cd KG.note-mcp
