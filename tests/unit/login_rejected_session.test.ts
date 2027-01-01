@@ -18,7 +18,6 @@ import { captureLogs } from "../helpers/logs.ts";
 import { type Answer, fakeNoteCom } from "../helpers/note_com.ts";
 import { errorOf, noteApiError } from "../helpers/rejection.ts";
 
-// Values that must never reach a log record (Issue #344)
 const REJECTED = "rejected-469-must-not-be-logged";
 const ACCEPTED = "accepted-469-must-not-be-logged";
 const CREDENTIALS = { username: "dev-469@example.com", password: "pw-469-must-not-be-logged" };
@@ -139,9 +138,7 @@ describe("the wait for a manual login", () => {
     const session = await login.login();
 
     expect(session.cookies).toEqual({ [SESSION_COOKIE]: ACCEPTED });
-    // The account settings page, which redirects a logged-out browser, is opened only once logged in
     expect(page.visited).toEqual([LOGIN_URL, SETTINGS_URL]);
-    // The first home page, the second one, and the cookies that go into the session
     expect(login.asked).toBe(3);
   });
 

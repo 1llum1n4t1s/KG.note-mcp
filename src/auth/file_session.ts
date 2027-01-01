@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, unlink } from "node:fs/promises";
+import { mkdir, readFile, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ZodError } from "zod";
@@ -30,7 +30,6 @@ export function corruptedSessionError(location: string, reason: string): NoteAPI
 }
 
 function reasonOf(error: ZodError): string {
-  // Only the session's own field: what follows it in the path may be a key taken from the stored content
   const fields = new Set(error.issues.flatMap(({ path }) => (path[0] === undefined ? [] : [String(path[0])])));
   if (fields.size === 0) return "セッションの形ではありません";
   return `項目の値が正しくないか、ありません: ${[...fields].sort().join(", ")}`;
@@ -129,20 +128,5 @@ export class FileBasedSessionManager {
       return;
     }
     logger.debug(`Session file deleted: ${this.sessionFile}`);
-  }
-
-  /**
-   * Tells whether the file exists.
-   *
-   * @throws The error of the OS if it does not let the file be looked at, which does not tell that no one is logged in
-   */
-  async hasSession(): Promise<boolean> {
-    try {
-      await stat(this.sessionFile);
-    } catch (error) {
-      if (osErrorCode(error) === "ENOENT") return false;
-      throw error;
-    }
-    return true;
   }
 }

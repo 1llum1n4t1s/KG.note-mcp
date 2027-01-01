@@ -54,19 +54,19 @@ describe("the session in a file", () => {
   });
 
   test("is there until it is cleared", async () => {
-    expect(await manager.hasSession()).toBe(false);
+    expect(await manager.load()).toBeNull();
 
     await manager.save(sessionWith());
-    expect(await manager.hasSession()).toBe(true);
+    expect(await manager.load()).not.toBeNull();
 
     await manager.clear();
-    expect(await manager.hasSession()).toBe(false);
+    expect(await manager.load()).toBeNull();
   });
 
   test("may be cleared if there is none", async () => {
     await manager.clear();
 
-    expect(await manager.hasSession()).toBe(false);
+    expect(await manager.load()).toBeNull();
   });
 
   test("creates its directory", async () => {
@@ -74,7 +74,7 @@ describe("the session in a file", () => {
 
     await nested.save(sessionWith());
 
-    expect(await nested.hasSession()).toBe(true);
+    expect(await nested.load()).not.toBeNull();
   });
 
   test("keeps when it expires", async () => {
@@ -115,7 +115,7 @@ describe("a file that holds no session", () => {
 
     await manager.clear();
 
-    expect(await manager.hasSession()).toBe(false);
+    expect(await manager.load()).toBeNull();
   });
 });
 
@@ -136,16 +136,13 @@ describe("a file the OS refuses", () => {
     expect(await errorOf(Error, () => manager.clear())).toBe(denied);
   });
 
-  test("to look at is not called absent", async () => {
+  test("to look at is reported when it is loaded, not called absent", async () => {
     denyFile(file);
 
-    expect((await errorOf(Error, () => manager.hasSession())).message).toContain("EACCES");
-  });
+    const error = await noteApiError(() => manager.load());
 
-  test("to look at is reported when it is loaded", async () => {
-    denyFile(file);
-
-    expect((await noteApiError(() => manager.load())).code).toBe(ErrorCode.SESSION_CORRUPTED);
+    expect(error.code).toBe(ErrorCode.SESSION_CORRUPTED);
+    expect(error.message).toContain("Permission denied");
   });
 });
 
@@ -163,7 +160,6 @@ describe.skipIf(process.platform === "win32")("the permissions", () => {
     chmodSync(file, 0o644);
   }
 
-  // 0o277 also takes the right to write from the owner: the mode at the creation alone does not give 600
   test.each([0o000, 0o022, 0o277])("of a new file are 600 with the umask %o", async (umask) => {
     setUmask(umask);
 
@@ -187,7 +183,6 @@ describe.skipIf(process.platform === "win32")("the permissions", () => {
     ["new", false],
     ["existing", true],
   ])("of a file are 600 before the content is written: %s", async (_, exists) => {
-    // With a chmod afterwards, it could be read while it is written
     setUmask(0o000);
     if (exists) leaveReadableFile();
     const modes: number[] = [];

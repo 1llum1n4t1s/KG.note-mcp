@@ -123,14 +123,12 @@ describe("nothing is left", () => {
     const stale = leaveDirectory({ withProfile: false });
     await withChrome(async () => {
       expect(existsSync(stale)).toBe(false);
-      // The profile of a login in progress is kept, also when another server looks for stale ones
       await removeStaleLogins();
       expect(fake.directories()).toHaveLength(1);
     });
   });
 
   test("when the directory may not be looked at for a moment", async () => {
-    // Windows refuses it while it deletes the directory; this does not mean that the directory is gone
     let failures = 1;
     let denied = false;
     failRemoving(() => {
@@ -193,7 +191,6 @@ describe("the Chrome of a killed server", () => {
 
   test("can still be found when its profile could not be deleted", async () => {
     const directory = leaveDirectory();
-    // Listed after the file with the address
     mkdirSync(join(fake.profile, "Safe Browsing"));
     fake.answers = false;
     failRemoving((path) => basename(path) === "Safe Browsing");
@@ -231,7 +228,6 @@ describe("links are not followed", () => {
   }
 
   beforeEach(() => {
-    // It looks like the profile of a running Chrome
     target = join(fake.temp, "elsewhere");
     fake.profile = target;
     fake.writeAddress();
@@ -355,7 +351,6 @@ describe("Chrome that starts itself again", () => {
   });
 
   test("is closed although closing lets it start once more", async () => {
-    // Chrome 159 did so on Windows 11 (2027-01-01) when it was about to, and had closed its pages
     fake.exitCode = 0;
     fake.onClose = () => {
       fake.onClose = null;
@@ -392,7 +387,6 @@ describe("Chrome that starts itself again", () => {
   });
 
   test("again and again is reported in time and left to the next login", async () => {
-    // Its profile holds the only way to find it, so it is kept as long as Chrome runs
     fake.exitCode = 0;
     fake.onClose = () => fake.startAgainSoon(fake.port + 1);
     await withChrome(async () => {
@@ -411,7 +405,6 @@ describe("Chrome that starts itself again", () => {
   });
 
   test("is killed in time when its process hangs", async () => {
-    // Looking at it, ending it and waiting for another one share the limit of one close step
     await withChrome(async () => {
       setChromeLimits({ probeMs: 60 });
       fake.hangs = true;
@@ -567,6 +560,5 @@ test("Chrome is asked without the proxy of the environment", async () => {
   expect(fetched).toHaveBeenCalled();
   for (const [, init] of fetched.mock.calls) expect(init).toMatchObject({ proxy: false });
 
-  // Given an http URL, Playwright asks for this one through HTTP_PROXY, which cannot reach Chrome
   expect(fake.connectedTo).toEqual([fake.browserUrl]);
 });

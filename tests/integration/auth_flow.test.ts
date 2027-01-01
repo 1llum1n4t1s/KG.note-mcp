@@ -16,7 +16,6 @@ function fakeLogin(): FakeLogin {
 
 describe("the login", () => {
   test("opens a window", async () => {
-    // Without one, it would wait for what the user cannot do
     const fake = fakeLogin();
 
     await fake.login({ timeout: 60 });
@@ -25,7 +24,6 @@ describe("the login", () => {
   });
 
   test("closes the browser of the previews first, and its own at the end", async () => {
-    // A browser that is already open would be used whether it has a window or not
     const fake = fakeLogin();
     await fake.manager.getPage({ headless: true });
 
@@ -44,7 +42,6 @@ describe("the login", () => {
   });
 
   test("does not save the session", async () => {
-    // The caller saves it after checking it (Issue #311)
     const save = spyOn(SessionManager.prototype, "save").mockResolvedValue();
 
     await fakeLogin().login({ timeout: 60 });

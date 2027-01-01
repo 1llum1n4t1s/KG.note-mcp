@@ -82,7 +82,6 @@ class LoginInChrome {
   async #readCookies(): Promise<chrome.ChromeCookie[]> {
     this.urlsWhenCookiesWereRead.push(this.#url);
     if (this.urlsWhenCookiesWereRead.length === 2) this.afterFirstRead();
-    // Another site's cookie of the same name must be neither saved nor sent
     const other = { name: SESSION_COOKIE, value: "other-site", domain: "example.com" };
     if (this.sessionCookie === null) return [other];
     return [other, { name: SESSION_COOKIE, value: this.sessionCookie, domain: ".note.com" }];
@@ -215,6 +214,7 @@ describe("the browser that is used", () => {
     expect((await run.login()).cookies).toEqual(cookiesWith(ACCEPTED));
     expect(run.opened).toEqual([]);
     expect(chromium.launch).not.toHaveBeenCalled();
+    expect(run.fake.asked).toBe(1);
   });
 
   test("is Chrome when the saved session is rejected", async () => {
@@ -250,10 +250,8 @@ describe("the start of Chrome", () => {
 
     expect(command[0]).toBe(CHROME);
     expect(command.at(-1)).toBe(LOGIN_URL);
-    // The user's everyday profile is never opened, and its cookies never read
     expect(command).toContain(`--user-data-dir=${profile}`);
     expect(command).toContain("--remote-debugging-port=0");
-    // Reachable from this machine only
     expect(command).toContain("--remote-debugging-address=127.0.0.1");
   });
 

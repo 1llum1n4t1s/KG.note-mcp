@@ -63,7 +63,6 @@ describe("the preview after a crash", () => {
   });
 
   test("of only the page opens a new browser", async () => {
-    // A crashed page is neither closed nor disconnected, but every navigation on it fails
     await show("n1");
     fake.page(0).crash();
 
@@ -72,7 +71,6 @@ describe("the preview after a crash", () => {
     expect(shownIn(fake.page(1))).toEqual(["n2"]);
     expect(fake.browser(0).closed).toBe(1);
 
-    // The notice was for the first page only
     await show("n3");
     expect(fake.browsers).toHaveLength(2);
   });
@@ -242,7 +240,6 @@ describe("during a login", () => {
   });
 
   test("a logout is refused, and may follow", async () => {
-    // Logged out meanwhile, the login would save a session right after
     const { login, done } = await startLogin();
 
     expect(() => fake.manager.requireNoLogin()).toThrow(LOGIN_IN_PROGRESS);

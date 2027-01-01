@@ -202,17 +202,4 @@ export class SessionManager {
       }
     });
   }
-
-  /**
-   * Tells whether a session is stored, which may be corrupted or expired.
-   *
-   * @throws {KeyringError} If the keyring cannot be read
-   * @throws The error of the OS if it does not let the file be looked at
-   */
-  async hasSession(): Promise<boolean> {
-    return await lock.run(async () => {
-      if (this.#file !== null) return await this.#file.hasSession();
-      return await useKeyring("read", () => this.#secret.exists());
-    });
-  }
 }

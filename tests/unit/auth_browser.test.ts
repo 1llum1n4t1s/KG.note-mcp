@@ -13,7 +13,6 @@ import { captureLogs } from "../helpers/logs.ts";
 import { fakeNoteCom } from "../helpers/note_com.ts";
 import { errorOf, noteApiError } from "../helpers/rejection.ts";
 
-// Values that must never reach a log record (Issue #344)
 const EMAIL = "dev-344@example.com";
 const PASSWORD = "pw-344-must-not-be-logged";
 const SESSION_VALUE = "session-344-must-not-be-logged";
@@ -46,7 +45,6 @@ test("no placeholder stands in for the user", () => {
 });
 
 test("a corrupted session stops the login and is reported", async () => {
-  // Issue #282
   const message = "壊れています。note_logout で削除してください";
   const error = new NoteAPIError({ code: ErrorCode.SESSION_CORRUPTED, message });
   const login = fakeLogin();
@@ -127,7 +125,6 @@ test("no credential reaches the log", async () => {
   for (const secret of [EMAIL, PASSWORD, SESSION_VALUE, XSRF_VALUE, QUERY_VALUE]) {
     expect(logs.text).not.toContain(secret);
   }
-  // Cookie names, URL paths and the public user name stay for investigating a login
   expect(logs.text).toContain(SESSION_COOKIE);
   expect(logs.text).toContain("https://note.com/settings/account");
   expect(logs.text).toContain(USER.urlname);

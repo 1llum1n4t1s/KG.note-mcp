@@ -87,7 +87,6 @@ describe("closing", () => {
   });
 
   test("throws its failure, after which the next page gets a new browser", async () => {
-    // Issue #351
     await manager.getPage();
     const failure = new Error("browser close failed");
     fake.browser(0).onClose = () => {
@@ -101,14 +100,19 @@ describe("closing", () => {
 });
 
 test("Chromium leaves the signals to the server, whatever the caller asks for", async () => {
-  // Playwright would end the process after closing its browser, before the server has closed the rest
   const handled = { handleSIGINT: true, handleSIGTERM: true, handleSIGHUP: true };
 
   await launchChromium({ headless: true });
   await launchChromium({ headless: true, ...handled });
 
   const left = { headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
-  expect(fake.launches).toEqual([left, left]);
+  expect(fake.launches).toMatchObject([left, left]);
+});
+
+test("Chromium gets 30 seconds to start", async () => {
+  await launchChromium({ headless: true });
+
+  expect(fake.launches).toMatchObject([{ timeout: 30_000 }]);
 });
 
 describe("a Chromium that does not start", () => {

@@ -27,7 +27,6 @@ async function navigate(
 ): Promise<Response | string | null> {
   try {
     await page.context().addCookies(sessionBrowserCookies(session.cookies));
-    // The next preview may have the page by now
     signal?.throwIfAborted();
     const response = await page.goto(previewUrl, { waitUntil: "domcontentloaded" });
     if (response?.ok()) await page.waitForLoadState("networkidle");

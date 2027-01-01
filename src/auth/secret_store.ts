@@ -119,7 +119,6 @@ export class Secret {
       return await this.#readOnce();
     } catch (error) {
       if (!(error instanceof BrokenSecretError)) throw error;
-      // Another process may have been replacing or deleting the value
       return await this.#alone(() => this.#readOnce());
     }
   }
@@ -213,10 +212,5 @@ export class Secret {
       if ((await this.#get(name)) !== null) return false;
     }
     return true;
-  }
-
-  /** Tells whether there is a value, which may be broken. */
-  async exists(): Promise<boolean> {
-    return (await this.#get(this.name)) !== null;
   }
 }

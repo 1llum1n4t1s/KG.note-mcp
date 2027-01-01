@@ -212,7 +212,6 @@ export class LoginChrome {
 
   async #isFirstPageOpen(signal: AbortSignal): Promise<boolean> {
     const end = endOf(this.#process);
-    // 0 is no failure: Chrome may be starting itself again
     if (end !== null && end !== 0) {
       throw new LoginError("BROWSER_START_FAILED", `Chromeを起動できませんでした（終了コード: ${end}）。`);
     }
@@ -295,7 +294,6 @@ export class LoginChrome {
     if (this.#hasEnded) return;
     const deadline = monotonicMs() + chromeLimits.closeMs;
     const end = endOf(this.#process);
-    // Kept for a second close: how a process ended that was killed here tells nothing
     this.#mayBeFollowed ??= end === null ? await this.#endProcess() : end === 0;
     if (this.#mayBeFollowed) await closeOverDevTools(this.#profile, deadline, end === null ? this.#first : null);
     this.#hasEnded = true;
@@ -338,7 +336,6 @@ class Login {
   async #remove(limitMs: number): Promise<void> {
     const lock = this.#lock;
     this.#lock = null;
-    // Windows does not delete a file that is open
     lock?.release();
     if (this.#chrome !== null && !this.#chrome.hasEnded) {
       logger.warning(`Chrome has not ended, its profile is left to the next login: ${this.#directory}`);

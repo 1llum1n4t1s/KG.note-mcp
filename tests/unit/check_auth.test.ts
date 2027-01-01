@@ -9,8 +9,6 @@ import { toolError } from "../helpers/rejection.ts";
 import { createSession, nowInSeconds } from "../helpers/session.ts";
 import { useSavedSession } from "../helpers/tool_client.ts";
 
-// note_check_auth asks note.com whether the saved session is accepted (Issue #476)
-
 const USER = loadNoteResponse("current_user.json");
 
 let noteCom: NoteCom;
@@ -27,7 +25,6 @@ test("an accepted session shows the user note.com answers, and is not saved agai
   const clear = spyOn(SessionManager.prototype, "clear").mockResolvedValue();
   noteCom.answer(CURRENT_USER, USER);
 
-  // The saved name may have been changed by note_set_username
   expect(await check()).toBe(`認証済みです。ユーザー名: ${itemOf(USER, "data", "urlname")}`);
   expect(save).not.toHaveBeenCalled();
   expect(clear).not.toHaveBeenCalled();

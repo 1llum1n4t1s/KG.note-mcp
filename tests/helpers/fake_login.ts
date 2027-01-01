@@ -66,7 +66,6 @@ export class LoginPage {
   }
 
   async #waitForUrl(matches: (url: URL) => boolean, { timeout }: { timeout: number }): Promise<void> {
-    // Playwright reads a timeout of 0 as no timeout
     if (!(timeout > 0)) throw new Error(`The timeout is ${timeout}`);
     await this.onWaitForUrl();
     while (!matches(new URL(this.url))) {

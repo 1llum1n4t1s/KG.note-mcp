@@ -33,7 +33,6 @@ export function createLoginDirectory(): LoginDirectory {
     closeSync(openSync(ownerFile, "wx", 0o600));
     const lock = ProcessLock.take(ownerFile);
     if (lock !== null) return { path, lock };
-    // Another server looking for stale logins took it in between and is deleting the directory
     if (attempt === 2) throw new Error(`The login directory is in use: ${path}`);
   }
 }
@@ -84,7 +83,6 @@ async function deleteDirectory(directory: string): Promise<void> {
   } else if (!isGone(profile)) {
     for (const name of await readdir(profile)) {
       const path = join(profile, name);
-      // False for a link, also for a junction
       if (lstatSync(path).isDirectory()) await removeTree(path);
       else if (name !== ACTIVE_PORT_FILE) await unlink(path);
     }

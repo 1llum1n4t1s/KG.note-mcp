@@ -63,13 +63,10 @@ function readOptions(args: readonly string[]): Options {
 /** Starts serving over stdin and stdout and returns the function that stops it. */
 async function serveStdio(onEnd: () => void): Promise<() => Promise<void>> {
   const server = createServer();
-  // The SDK does not notice that the client closed stdin
   process.stdin.once("end", onEnd).once("close", onEnd);
-  // Without a listener, a client that left would end the process before it has closed what it opened
   process.stdout.on("error", onEnd);
   server.server.onclose = onEnd;
   server.server.onerror = (error) => logger.warning("Reading a message failed", error);
-  // No limit, as the client is the one that started this process
   await server.connect(
     new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: Number.POSITIVE_INFINITY }),
   );
@@ -77,7 +74,6 @@ async function serveStdio(onEnd: () => void): Promise<() => Promise<void>> {
 }
 
 async function serveHttp(options: Options): Promise<() => void> {
-  // A missing setting is reported now instead of at the first request
   await createServer().close();
   const { url, close } = await startHttpServer(createServer, options);
   process.stderr.write(`note-mcp is listening on ${url}\n`);
@@ -127,7 +123,6 @@ async function serve(options: Options, closeSteps: () => CloseStep[]): Promise<n
   warnOfRunningWrites();
   let failure: unknown;
   try {
-    // The saves come last: they need nothing that is closed, and go on while it is
     await closeAll([["Stopping the server", stop], ...closeSteps(), ["Finishing the running tools", finishWrites]]);
   } catch (error) {
     failure = error;

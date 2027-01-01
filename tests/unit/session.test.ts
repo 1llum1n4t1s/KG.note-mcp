@@ -97,14 +97,6 @@ describe("the session in the keyring", () => {
     expect(error.message).toContain("note-mcp-bun");
     expect(error.message).toContain("note_logout");
   });
-
-  test("is there or not", async () => {
-    expect(await manager.hasSession()).toBe(false);
-
-    await manager.save(createSession());
-
-    expect(await manager.hasSession()).toBe(true);
-  });
 });
 
 describe("clearing", () => {
@@ -129,7 +121,6 @@ describe("clearing", () => {
   });
 
   test("fails if the session is still stored", async () => {
-    // Issue #476: the keyring reports for a refused deletion only that it deleted nothing
     keyring.entries.set(ENTRY, "SECRETCOOKIE476");
     spyOn(Bun.secrets, "delete").mockResolvedValue(false);
 
@@ -146,18 +137,16 @@ describe("clearing", () => {
   });
 
   test("fails if the keyring does", async () => {
-    // Issue #282
     failOn("delete", "backend locked");
 
     expect((await errorOf(KeyringError, () => manager.clear())).message).toContain("backend locked");
   });
 });
 
-test("whether there is a session is an error if the keyring cannot be read", async () => {
-  // Issue #282
+test("loading a session is an error if the keyring cannot be read", async () => {
   failOn("get", "backend locked");
 
-  await errorOf(KeyringError, () => manager.hasSession());
+  await errorOf(KeyringError, () => manager.load());
 });
 
 test("a session loaded during a logout is the one after it", async () => {
@@ -320,7 +309,6 @@ describe("the instructions for Linux", () => {
   const instructions = keyringInfo("linux").setupInstructions.join("\n");
 
   test("do not suggest a plaintext keyring", () => {
-    // Issue #476
     expect(instructions).not.toContain("keyrings.alt");
     expect(instructions).toContain("USE_FILE_SESSION=1");
   });

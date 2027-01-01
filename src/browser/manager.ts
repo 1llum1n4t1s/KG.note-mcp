@@ -7,7 +7,7 @@ import { getHeadlessMode } from "./config.ts";
 const INSTALL_COMMAND = "bun x playwright-core install chromium";
 
 /**
- * Launches the Chromium of Playwright.
+ * Launches the Chromium of Playwright, which fails if it has not started within 30 seconds.
  *
  * Signals are left to this process: the handlers of Playwright would end it once the browser
  * is closed, before it has closed the rest.
@@ -18,7 +18,13 @@ export async function launchChromium(
   options: Omit<LaunchOptions, "handleSIGINT" | "handleSIGTERM" | "handleSIGHUP">,
 ): Promise<Browser> {
   try {
-    return await chromium.launch({ ...options, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+    return await chromium.launch({
+      ...options,
+      timeout: 30_000,
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      handleSIGHUP: false,
+    });
   } catch (error) {
     if (!(error instanceof Error) || !error.message.includes("Executable doesn't exist")) throw error;
     const message = `Playwright の Chromium が入っていません。次のコマンドで入れてください: ${INSTALL_COMMAND}`;
@@ -124,7 +130,6 @@ export class BrowserManager {
    */
   async getPage(options: PageOptions = {}): Promise<Page> {
     return await this.#lock.run(async () => {
-      // With the lock held: a preview waiting for it could otherwise open the browser the login gets
       this.requireNoLogin();
       return await this.#openPage(options);
     });
@@ -132,8 +137,6 @@ export class BrowserManager {
 
   async #openPage({ headless, logoutCount }: PageOptions): Promise<Page> {
     if (logoutCount !== undefined) this.requireNoLogoutSince(logoutCount);
-    // A crashed browser opens no page any more. After a crash of the page only, the browser is replaced as well, so that
-    // the crashed page is not left open in it
     if (this.#browser !== null && (this.#pageCrashed || !this.#browser.isConnected())) await this.#cleanUp();
     if (this.#page !== null && !this.#page.isClosed()) return this.#page;
 
@@ -141,7 +144,6 @@ export class BrowserManager {
     this.#context ??= await this.#browser.newContext();
     const page = await this.#context.newPage();
     page.on("crash", () => {
-      // The notice of a page replaced meanwhile says nothing about the current one
       if (page === this.#page) this.#pageCrashed = true;
     });
     this.#page = page;

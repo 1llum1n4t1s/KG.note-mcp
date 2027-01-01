@@ -35,7 +35,6 @@ test("a login that is cancelled while the browser starts closes it", async () =>
 });
 
 test("a login that is cancelled while the browser closes returns no session", async () => {
-  // Returned although cancelled, the session would be saved by note_login
   const page = new LoginPage([{ url: HOME_URL, sessionCookie: "s" }]);
   const fake = new FakeLogin(page, null);
   spyOn(auth, "getCurrentUser").mockResolvedValue({ id: 1, urlname: "u" });

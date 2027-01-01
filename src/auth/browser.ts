@@ -133,7 +133,6 @@ export async function getCurrentUser(
     const message = `${CURRENT_USER_OPERATION}に失敗しました（HTTP ${response.status}）${noteError ? `: ${noteError}` : ""}`;
     throw new NoteAPIError({ code: ErrorCode.API_ERROR, message, details });
   }
-  // Not decided for HTTP error statuses: a 404 may as well mean that the endpoint is gone
   if (extractNoteErrorCode(body) === NOT_LOGGED_IN_ERROR_CODE) {
     const message = `${CURRENT_USER_OPERATION}に失敗しました: ${extractNoteError(body)}`;
     throw new NoteAPIError({ code: ErrorCode.NOT_AUTHENTICATED, message, details });
@@ -180,25 +179,27 @@ async function readPageCookies(page: Page): Promise<NamedCookie[]> {
 }
 
 /**
- * Asks note.com whether the cookies belong to a logged-in user. The URL does not tell: https://note.com/ opens logged
- * out as well (Issue #469).
+ * Asks note.com which user the cookies are logged in as, and returns null if nobody. The URL does not tell:
+ * https://note.com/ opens logged out as well (Issue #469).
  *
  * @throws As `getCurrentUser`, except if nobody is logged in
  */
-async function isLoggedIn(cookies: readonly NamedCookie[], signal: AbortSignal | undefined): Promise<boolean> {
+async function findLoggedInUser(
+  cookies: readonly NamedCookie[],
+  signal: AbortSignal | undefined,
+): Promise<Awaited<ReturnType<typeof readUser>> | null> {
   const names = new Set(cookies.map(({ name }) => name));
   if (!REQUIRED_COOKIES.every((name) => names.has(name))) {
     logger.info("The browser has no session cookie");
-    return false;
+    return null;
   }
   try {
-    await readUser(extractSessionCookies(cookies), signal);
+    return await readUser(extractSessionCookies(cookies), signal);
   } catch (error) {
     if (!(error instanceof NoteAPIError) || error.code !== ErrorCode.NOT_AUTHENTICATED) throw error;
     logger.info("note.com does not accept the browser's cookies as logged in");
-    return false;
+    return null;
   }
-  return true;
 }
 
 /**
@@ -226,13 +227,12 @@ function loginTimeout(seconds: number, cause?: unknown): TimeoutError {
  *
  * @param timeout In seconds
  * @throws {TimeoutError} If the user has not logged in by then
- * @throws As `isLoggedIn`
+ * @throws As `getCurrentUser`, except if nobody is logged in
  */
 export async function waitForManualLogin(page: Page, timeout: number, signal?: AbortSignal): Promise<void> {
   const deadline = monotonicMs() + timeout * 1000;
   const remainingMs = (): number => {
     const remaining = deadline - monotonicMs();
-    // Not passed on to Playwright, which reads a timeout of 0 as no timeout
     if (remaining <= 0) throw loginTimeout(timeout);
     return remaining;
   };
@@ -246,7 +246,7 @@ export async function waitForManualLogin(page: Page, timeout: number, signal?: A
       throw loginTimeout(timeout, error);
     }
     const checkedUrl = page.url();
-    if (await isLoggedIn(await readPageCookies(page), signal)) return;
+    if ((await findLoggedInUser(await readPageCookies(page), signal)) !== null) return;
     logger.info(`Not logged in at ${urlWithoutQuery(checkedUrl)}, waiting on`);
 
     const checkedHref = URL.parse(checkedUrl)?.href;
@@ -257,7 +257,6 @@ export async function waitForManualLogin(page: Page, timeout: number, signal?: A
       await untilAborted(changed, signal);
     } catch (error) {
       if (!(error instanceof errors.TimeoutError)) throw error;
-      // No failure: a login that ends on the same URL is noticed only by asking again
       logger.debug("The URL did not change, asking note.com again");
     }
   }
@@ -272,7 +271,7 @@ export async function waitForManualLogin(page: Page, timeout: number, signal?: A
  * @param timeout In seconds
  * @throws {TimeoutError} If the user has not logged in by then
  * @throws {LoginError} `BROWSER_CLOSED` if the user closes Chrome
- * @throws As `isLoggedIn`
+ * @throws As `getCurrentUser`, except if nobody is logged in
  */
 export async function waitForChromeLogin(
   chrome: LoginChrome,
@@ -287,7 +286,7 @@ export async function waitForChromeLogin(
     const now = monotonicMs();
     if (urls.length > 0 && (!Bun.deepEquals(urls, askedUrls) || now - askedAt >= loginWaits.samePageRecheckMs)) {
       const cookies = noteCookies(await chrome.readCookies(signal));
-      if (await isLoggedIn(cookies, signal)) return cookies;
+      if ((await findLoggedInUser(cookies, signal)) !== null) return cookies;
       askedAt = now;
     }
     askedUrls = urls;
@@ -382,7 +381,10 @@ async function createSession(
 ): Promise<Session> {
   logger.info(`Cookie names: ${browserCookies.map(({ name }) => name).join(", ")}`);
   const cookies = extractSessionCookies(browserCookies);
-  const user = await readUser(cookies, signal);
+  return sessionOf(cookies, await readUser(cookies, signal));
+}
+
+function sessionOf(cookies: Session["cookies"], user: Awaited<ReturnType<typeof readUser>>): Session {
   logger.info(`User info from API: ${user.urlname} (ID: ${user.id})`);
   return new Session({
     cookies,
@@ -422,9 +424,10 @@ async function loginInChrome(executable: string, timeout: number, signal: AbortS
   const saved = await loadUsableSession();
   if (saved !== null) {
     const savedCookies = Object.entries(saved.cookies).map(([name, value]) => ({ name, value }));
-    if (await isLoggedIn(savedCookies, signal)) {
+    const user = await findLoggedInUser(savedCookies, signal);
+    if (user !== null) {
       logger.info("The saved session is still accepted");
-      return await createSession(savedCookies, signal);
+      return sessionOf(extractSessionCookies(savedCookies), user);
     }
   }
   const login = async (chrome: LoginChrome): Promise<Session> => {
@@ -446,7 +449,7 @@ async function restoreSavedLogin(page: Page, signal: AbortSignal | undefined): P
   logger.info(`Found a saved session, checking it at ${NOTE_HOME_URL}`);
   await page.context().addCookies(sessionBrowserCookies(saved.cookies));
   await page.goto(NOTE_HOME_URL, { waitUntil: "domcontentloaded" });
-  if (await isLoggedIn(await readPageCookies(page), signal)) return true;
+  if ((await findLoggedInUser(await readPageCookies(page), signal)) !== null) return true;
   logger.info("The saved session is no longer accepted, clearing its cookies...");
   await page.context().clearCookies();
   return false;
@@ -455,7 +458,6 @@ async function restoreSavedLogin(page: Page, signal: AbortSignal | undefined): P
 async function logInAutomatically(page: Page, credentials: Credentials): Promise<void> {
   logger.info("Attempting automatic login");
   await performAutoLogin(page, credentials);
-  // The URL only tells that the form is done; the user read in the end decides
   if (isOutsideLoginPages(page.url())) return;
   await withFilledForm(page, "ログイン後のリダイレクト", () =>
     page.waitForURL((url) => isOutsideLoginPages(url.href), { timeout: REDIRECT_TIMEOUT_MS }),
@@ -479,11 +481,9 @@ async function loginInPage(
     logger.info("Login detected!");
   }
   signal?.throwIfAborted();
-  // note.com sets its remaining cookies there
   await page.goto(NOTE_ACCOUNT_SETTINGS_URL, { waitUntil: "domcontentloaded" });
   await sleep(loginWaits.settleMs, signal);
   logger.info(`Account settings URL: ${urlWithoutQuery(page.url())}`);
-  // Asked again, because the account settings page may have changed the cookies
   return await createSession(await readPageCookies(page), signal);
 }
 
@@ -519,7 +519,6 @@ export async function loginWithBrowser(options: LoginOptions = {}): Promise<Sess
     signal?.throwIfAborted();
     let result: Session;
     try {
-      // The automatic login fills in the form, so it needs the browser Playwright controls
       const chrome = credentials === undefined ? findChrome() : null;
       if (chrome !== null) {
         result = await loginInChrome(chrome, timeout, signal);
@@ -536,7 +535,6 @@ export async function loginWithBrowser(options: LoginOptions = {}): Promise<Sess
     await manager.close();
     return result;
   });
-  // Closing goes on although the login is cancelled; returned then, the session would still be saved
   signal?.throwIfAborted();
   return session;
 }
