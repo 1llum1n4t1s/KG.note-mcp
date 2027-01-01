@@ -47,10 +47,10 @@ describe("mcp_tools: the login", () => {
 
   test("note_logout deletes the session", async () => {
     const sessions = new SessionManager();
-    expect(await sessions.hasSession()).toBe(true);
+    expect(await sessions.load()).not.toBeNull();
     restoreAfterTest();
     expect(await callTool("note_logout")).toContain("ログアウト");
-    expect(await sessions.hasSession()).toBe(false);
+    expect(await sessions.load()).toBeNull();
   });
 });
 
@@ -92,7 +92,6 @@ describe("mcp_tools: the articles", () => {
     const key = extractArticleKey(created);
     try {
       expect(created).toStartWith("下書きを作成しました。ID: ");
-      // The new draft is taken to be on the first page
       expect(await callTool("note_list_articles", { status: "draft" })).toContain(title);
     } finally {
       const deleted = await callTool("note_delete_draft", { article_key: key, confirm: true });

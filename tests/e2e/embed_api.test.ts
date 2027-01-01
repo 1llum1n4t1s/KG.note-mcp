@@ -132,6 +132,5 @@ describe("embed_api: no embed", () => {
 test("embed_api: the preview shows an embed", async () => {
   const { key } = await createDraft("YouTube Embed Preview", `Test embed preview.\n\n${YOUTUBE_URL}\n`);
   const { page } = await openPreview(await realSession(), key);
-  // The player may be missing, as it depends on the scripts of note.com
   await page.locator('figure[embedded-service="youtube"]').first().waitFor({ timeout: 10_000 });
 });

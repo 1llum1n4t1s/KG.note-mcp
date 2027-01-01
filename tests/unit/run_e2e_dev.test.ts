@@ -1,6 +1,6 @@
 import "../isolation.ts";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { FileBasedSessionManager } from "../../src/auth/file_session.ts";
 import { createSession } from "../helpers/session.ts";
@@ -19,7 +19,7 @@ case " $* " in
       echo "args=$*"
       echo "NOTE_MCP_RUN_E2E=\${NOTE_MCP_RUN_E2E:-}"
       echo "USE_FILE_SESSION=\${USE_FILE_SESSION:-}"
-      echo "NOTE_MCP_DATA_DIR=\${NOTE_MCP_DATA_DIR:-}"
+      echo "NOTE_MCP_DATA_DIR=$(cygpath -w "$NOTE_MCP_DATA_DIR" 2>/dev/null || echo "$NOTE_MCP_DATA_DIR")"
     } > "$FAKE_RECORD"
     echo "fake test output"
     exit "\${FAKE_TEST_EXIT:-0}"
@@ -68,7 +68,11 @@ interface Outcome {
 }
 
 function run(...args: string[]): Outcome {
-  const { exitCode, stdout, stderr } = Bun.spawnSync([...scriptCommand(SCRIPT), ...args], { env });
+  return runIn(process.cwd(), ...args);
+}
+
+function runIn(cwd: string, ...args: string[]): Outcome {
+  const { exitCode, stdout, stderr } = Bun.spawnSync([...scriptCommand(SCRIPT), ...args], { cwd, env });
   const path = String(env.FAKE_RECORD);
   const record = existsSync(path) ? readFileSync(path, "utf-8") : null;
   return { exitCode, stdout: stdout.toString(), stderr: stderr.toString(), record };
@@ -124,6 +128,14 @@ describe("run_e2e_dev.sh runs e2e", () => {
     expect(exitCode, stderr).toBe(0);
     expect(record).toContain("args=--no-env-file test ./tests/e2e\n");
     expect(record).toContain(`NOTE_MCP_DATA_DIR=${other}\n`);
+  });
+
+  test("on a data directory relative to the current folder, which is not that of the repository", async () => {
+    await new FileBasedSessionManager(dataDir).save(createSession({ username: DEV_USER }));
+    env.REAL_BUN = process.execPath;
+    const { exitCode, stderr, record } = runIn(folder, "dev-data");
+    expect(exitCode, stderr).toBe(0);
+    expect(record).toContain(`NOTE_MCP_DATA_DIR=${realpathSync(dataDir)}\n`);
   });
 
   test("and writes the output to a log with the time in its name", () => {

@@ -178,7 +178,6 @@ describe("requireWorkDir", () => {
 
   test("refuses a link into the repository", async () => {
     const link = join(makeTempDir(), "link");
-    // A junction on Windows, which needs no privilege
     symlinkSync(REPO_ROOT, link, "junction");
     expect(await refusalOf(join(link, "visual-check-work"))).toContain("リポジトリ");
   });

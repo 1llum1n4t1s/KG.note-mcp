@@ -62,6 +62,7 @@ src/
 │   ├── html_to_markdown.ts # HTML→Markdown変換
 │   ├── html_figures.ts  # figure（画像・埋め込み・引用・添付）の変換
 │   ├── html_lists.ts    # リストの変換
+│   ├── html_line_breaks.ts # HTML の改行の扱い
 │   ├── html_text_blocks.ts # 段落と見出しの変換
 │   ├── html_structure.ts # HTML のブロックの判定
 │   ├── html_tags.ts     # タグと属性の読み取り
@@ -120,7 +121,7 @@ server.addTextTool(
 
 ツールの失敗は、文字列で返さずに `src/errors.ts` の `ToolError` を送出します。`ToolServer` は、その文言を変えずに `isError: true` の結果にします。セッションが無いか期限切れのときは `decorators.ts` の `requireSession` が `ToolError` を送出し、`NoteAPIError` は `addTextTool` の中の `handleApiError` が `ToolError` に変換します。一部だけ失敗した結果（登録できなかった埋め込み、アップロードできなかった画像など）は、通常の結果として返します。
 
-stdio では 1 つのサーバーを使い続けます。HTTP ではセッションを持たず、リクエストごとに `createServer()` でサーバーを作ります。ブラウザなど、ツールが開いたものはサーバーではなくプロセスに属します。
+stdio では 1 つのサーバーを使い続けます。HTTP ではリクエストごとに `createServer()` でサーバーを作ります。`notifications/cancelled` は別の POST で届くので、`http_server.ts` がプロセスに 1 つの表（セッション ID と要求の ID）で、実行中のサーバーに渡します。ブラウザなど、ツールが開いたものはサーバーではなくプロセスに属します。
 
 ### 認証システム
 
@@ -131,7 +132,7 @@ SessionManager
 ├── save()             # セッションを保存
 ├── load()             # セッションを読み込み（無ければ null）
 ├── clear()            # セッション削除
-└── hasSession()       # 保存済みのセッションがあるか
+└── update()           # 保存済みのセッションを読んで書き換える
 ```
 
 Windows の資格情報マネージャーは 1 件に 2,560 バイトまでしか保存できないため、長いセッションは `secret_store.ts` が分けて保存します。一部が欠けているときは、壊れたセッション（`session_corrupted`）として扱います。分けて保存する Windows では、複数のサーバーの保存と削除が重ならないように、`~/.note-mcp/keyring.lock` を `process_lock.ts` で押さえて 1 つずつ行います。

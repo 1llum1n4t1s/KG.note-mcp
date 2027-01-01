@@ -35,7 +35,6 @@ export async function openPreview(session: Session, articleKey: string): Promise
   const page = await context.newPage();
   const url = buildPreviewUrl(articleKey, await getPreviewAccessToken(session, articleKey));
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAVIGATION_TIMEOUT_MS });
-  // The scripts draw the formulas
   await page.waitForLoadState("networkidle", { timeout: NAVIGATION_TIMEOUT_MS });
   return { page, close };
 }

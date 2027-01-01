@@ -239,7 +239,6 @@ More content after math.
 
   test("refuses a file without a title", async () => {
     const path = writeMarkdown({ text: "Just some body content without any title.\n\nNo headings here at all.\n" });
-    // Not callTool: the draft of a file that is wrongly accepted is deleted
     expect(await toolError(() => createWithTool("note_create_from_file", { file_path: path }))).toBe(
       `ファイル解析エラー: タイトルが見つかりません: ${path}`,
     );

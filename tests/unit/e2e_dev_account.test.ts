@@ -128,7 +128,6 @@ describe("acquireDevSession", () => {
     for (const part of [DEV_USER, "note_login", GUIDANCE_DOC, GUIDANCE_SECTION]) expect(error.message).toContain(part);
     const guidance = readFileSync(join(import.meta.dir, "../..", GUIDANCE_DOC), "utf8").replaceAll("\r\n", "\n");
     expect(guidance).toContain(`# ${GUIDANCE_SECTION}\n`);
-    // The script refuses to start without a session (Issue #428), and the login itself saves none (Issue #311)
     for (const part of ["scripts/run_e2e_dev.sh", "loginWithBrowser"]) expect(error.message).not.toContain(part);
     expect(store.saved).toEqual([]);
   });

@@ -31,7 +31,6 @@ function requireLoopback(options: unknown): void {
   if (typeof target !== "object" || target === null) throw new Error(BLOCKED_MESSAGE);
   const given = (...keys: readonly string[]): readonly unknown[] =>
     keys.map((key): unknown => Reflect.get(target, key)).filter((value) => value !== undefined && value !== null);
-  // node:http sets the path of a local socket to null for a connection to a host
   if (given("path", "unix").length > 0) return;
   const named = given("host", "hostname");
   if (named.some((host) => typeof host !== "string" || !LOOPBACK_PATTERN.test(host))) blocked();

@@ -325,7 +325,6 @@ describe("the tools that save a draft", () => {
     expect(first).toBe(saved);
     expect(header).toBe("⚠️ 埋め込みのキー取得に失敗しました（埋め込みが表示されない可能性があります）:");
     expect(lines).toEqual(failedEmbedUrls.map((url) => `  - ${url}`));
-    // Issue #262: how to make it a link; Issue #457: registering can succeed the next time
     for (const part of ["<URL>", "リンク", "note_update_article", "もう一度実行"]) expect(advice).toContain(part);
   });
 
@@ -344,7 +343,6 @@ describe("the tools that save a draft", () => {
     test.each(DRAFT_TOOLS)("save: %s", async (name, api, args, saved) => {
       const save = spyOn(articles, api).mockResolvedValue(returnedDraft({ tags: ["a"] }));
 
-      // Not even the tags the article has are shown, as they were not saved
       expect(await callTool(name, { ...args, tags })).toBe(saved);
       expect(save).toHaveBeenCalledTimes(1);
     });
@@ -367,7 +365,6 @@ describe("the tools that save a draft", () => {
     keepArticle(noteCom);
     noteCom.answer(POST_SAVE, {}, 422);
 
-    // The visual-check skill finds the draft to delete by these words
     expect(await toolError(() => callTool("note_create_draft", { title: "題", body: "本文" }))).toContain(
       `下書き（${ARTICLE_KEY}）`,
     );
@@ -469,7 +466,6 @@ describe("note_insert_attachment", () => {
 
   test.each([
     ["check.pdf", "check.pdf"],
-    // What note.com returned for this name (dev account, 2026-12-02)
     ['a&amp;b &lt;x&gt; "q" *z*_資料.txt', 'a&b <x> "q" *z*_資料.txt'],
   ])("shows the article and the file: %s", async (filename, shown) => {
     const noteCom = fakeNoteCom();

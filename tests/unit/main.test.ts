@@ -36,7 +36,6 @@ test("--help warns of what anyone who can reach the port can do", async () => {
 
   const help = written.stdout.replace(/\s+/g, " ");
   expect(help).toContain("no authentication");
-  // Issue #476: note_insert_attachment and note_create_from_file take any path of this machine
   expect(help).toContain("read files this server's user can read");
   expect(start).not.toHaveBeenCalled();
 });
@@ -55,7 +54,6 @@ test.each([
   expect(written.stderr).toContain(message);
 });
 
-// On the other systems the process ends by the signal: see tests/integration/main.test.ts
 describe.skipIf(process.platform !== "win32")("a signal on Windows", () => {
   /** Runs the server until it listens, and then sends the signal, which `stop` and the steps see as they end. */
   async function interrupt(

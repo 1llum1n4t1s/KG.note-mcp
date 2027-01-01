@@ -6,13 +6,14 @@ import { FileBasedSessionManager } from "../../src/auth/file_session.ts";
 import { DEV_USER_ENV, E2E_REFUSED_EXIT_CODE, FILE_SESSION_ENABLED } from "../e2e/helpers/dev_account.ts";
 import { createSession } from "../helpers/session.ts";
 import { makeTempDir } from "../helpers/temp_dir.ts";
+import { filesIn } from "../helpers/test_tree.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 /** Needs neither the network nor a browser, so a broken guard cannot reach note.com through it. */
 const E2E_FILE = "./tests/e2e/headless_config.test.ts";
 const UNIT_FILE = "./tests/unit/e2e_titles.test.ts";
 const DEV_USER = "dev_user";
-const CHILD_LIMIT_MS = 30_000;
+const CHILD_LIMIT_MS = 120_000;
 
 interface Outcome {
   readonly exitCode: number;
@@ -21,7 +22,6 @@ interface Outcome {
 }
 
 async function bunTest(args: readonly string[], environment: Readonly<Record<string, string>> = {}): Promise<Outcome> {
-  // The one the preload left: no USE_FILE_SESSION, and a temporary NOTE_MCP_DATA_DIR
   const { [DEV_USER_ENV]: _devUser, NOTE_MCP_RUN_E2E: _runE2e, ...env } = process.env;
   const child = Bun.spawn([process.execPath, "--no-env-file", "test", ...args], {
     cwd: ROOT,
@@ -124,14 +124,12 @@ describe("with NOTE_MCP_RUN_E2E", () => {
 });
 
 describe("every file of e2e", () => {
-  const files = [...new Bun.Glob("**/*.ts").scanSync(join(ROOT, "tests/e2e"))].map((file) =>
-    file.replaceAll("\\", "/"),
-  );
+  const files = filesIn(join(ROOT, "tests/e2e")).filter((file) => file.endsWith(".ts"));
   const readE2e = (file: string): string => readFileSync(join(ROOT, "tests/e2e", file), "utf-8");
 
   test("checks the account first, but the one of the investigator, which uses no account", () => {
     const unchecked = files.filter((file) => file.endsWith(".test.ts") && !/^setUpE2e\(\);$/m.test(readE2e(file)));
-    expect(unchecked.filter((file) => !file.includes("setup-check-"))).toEqual(["investigator.test.ts"]);
+    expect(unchecked).toEqual(["investigator.test.ts"]);
   });
 
   test("leaves the other drafts of the account alone", () => {

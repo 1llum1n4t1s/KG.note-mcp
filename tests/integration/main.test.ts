@@ -67,7 +67,6 @@ function startServer(mode: "close" | "slow" | "hang", args: readonly string[] = 
   };
 }
 
-// Windows sends no signals to a process; the handlers are covered there by tests/unit/main.test.ts
 describe.skipIf(process.platform === "win32")("a signal", () => {
   const SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
   const CASES = SIGNALS.flatMap((signal) =>
@@ -81,7 +80,6 @@ describe.skipIf(process.platform === "win32")("a signal", () => {
   test.each(CASES)("closes the resources and ends the process by itself: $signal $mode $transport", async (given) => {
     const { signal, mode, transport } = given;
     const server = startServer(mode, transport === "http" ? HTTP_ARGS : []);
-    // stdin stays open: a client or process manager may send the signal without closing it
     await (transport === "http" ? server.listeningUrl() : server.answerOverStdio());
 
     server.child.kill(signal);
@@ -96,7 +94,6 @@ describe.skipIf(process.platform === "win32")("a signal", () => {
     await server.answerOverStdio();
     server.child.kill(signal);
     while (server.closingLines().length === 0) await Bun.sleep(20);
-    // The first signal does not cut the closing short
     await Bun.sleep(500);
     expect(server.child.exitCode).toBeNull();
 
@@ -184,11 +181,14 @@ describe("--investigator", () => {
   test.each([
     [["--investigator"], true],
     [[], false],
-  ])("adds the tools of the investigator: %j", async (args, expected) => {
+  ])("answers the version of package.json (Issue #464), with the investigator if told: %j", async (args, expected) => {
     await useFileSession({ saved: false });
+    const { version } = await Bun.file(join(import.meta.dir, "../../package.json")).json();
 
     const client = await connectToMain(args);
 
+    expect(version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(client.getServerVersion()).toEqual({ name: "note-mcp", version });
     expect(await hasTool(client, "investigator_")).toBe(expected);
     expect(await hasTool(client, "note_")).toBe(true);
   });
@@ -250,13 +250,4 @@ test("a draft that is being saved when the client leaves is saved to its end, an
   expect(stderr).toContain("The server stops while note_create_draft is running");
 
   expect(readFileSync(sentFile, "utf8")).toContain("本文");
-});
-
-/** Issue #464 */
-test("initialize answers the version of package.json", async () => {
-  const { version } = await Bun.file(join(import.meta.dir, "../../package.json")).json();
-
-  const client = await connectToMain();
-
-  expect(client.getServerVersion()).toEqual({ name: "note-mcp", version });
 });

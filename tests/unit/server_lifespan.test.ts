@@ -12,9 +12,6 @@ import { captureLogs } from "../helpers/logs.ts";
 import { errorOf } from "../helpers/rejection.ts";
 import { makeTempDir } from "../helpers/temp_dir.ts";
 
-// What the tools opened is closed when the server stops (Issue #351, #364). tests/unit/cleanup.test.ts has how the
-// steps run, and tests/integration/main.test.ts that the server runs them
-
 let fake: FakeChromium;
 let closeChrome: Mock<typeof chrome.closeLoginChrome>;
 let closeCapture: Mock<typeof captureSessions.close>;
@@ -27,7 +24,6 @@ beforeEach(async () => {
 });
 
 test("the Chrome of the login, the browser of the previews and the capture are closed once", async () => {
-  // A second stop may come while the first one is closing
   await Promise.all([closeAll(exitCloseSteps()), closeAll(exitCloseSteps())]);
 
   expect(fake.browser(0).closed).toBe(1);

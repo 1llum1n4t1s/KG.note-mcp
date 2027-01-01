@@ -1,17 +1,17 @@
 import "../isolation.ts";
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { filesIn } from "../helpers/test_tree.ts";
 
 const SRC = join(import.meta.dir, "../../src");
 const COMMENT_OR_LITERAL = /\/\*.*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/gs;
 const IMPORT = /^(?:import|export)\s(?:[^;]*?from )?"(\.[^"]+)"|import\("(\.[^"]+)"\)/gm;
 
 /** Returns the text of every module in a folder, by its path there. */
-function modulesIn(folder: string): ReadonlyMap<string, string> {
+function modulesIn(folder: string, skipped: readonly string[] = []): ReadonlyMap<string, string> {
   return new Map(
-    readdirSync(folder, { recursive: true, encoding: "utf8" })
-      .map((path) => path.replaceAll("\\", "/"))
+    filesIn(folder, skipped)
       .filter((path) => path.endsWith(".ts"))
       .map((path) => [path, readFileSync(join(folder, path), "utf8")]),
   );
@@ -103,7 +103,7 @@ describe("the ways to the network that tests/helpers/external_access.ts cannot b
   );
 
   test("in src and in the tests outside tests/e2e", () => {
-    const tests = [...modulesIn(join(import.meta.dir, ".."))].filter(([path]) => !path.startsWith("e2e/"));
+    const tests = [...modulesIn(join(import.meta.dir, ".."), ["e2e"])];
     const modules = [...[...MODULES].map(([path, text]) => [`src/${path}`, text] as const), ...tests];
     const found = modules.filter(([path, text]) => path !== "unit/source_structure.test.ts" && isUsedIn(text));
 

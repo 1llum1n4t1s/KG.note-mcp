@@ -1,12 +1,14 @@
 import "../isolation.ts";
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { get as httpGet, request as httpRequest } from "node:http";
 import { get as httpsGet } from "node:https";
 import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { chromium, firefox, request as playwrightRequest } from "playwright-core";
+import { afterTest, undoChangesOfTest } from "../helpers/after_test.ts";
+import { filesIn, temporaryFolderName } from "../helpers/test_tree.ts";
 
 const BLOCKED = "must not use the real network, keyring or browser";
 const UNREACHABLE = "http://127.0.0.1:9/";
@@ -106,9 +108,8 @@ test("other programs can be started", () => {
 });
 
 test("every test file outside tests/e2e imports the isolation", () => {
-  const without = readdirSync(TESTS, { recursive: true, encoding: "utf8" })
-    .map((path) => path.replaceAll("\\", "/"))
-    .filter((path) => path.endsWith(".test.ts") && !/^(?:e2e|isolation-[^/]*)\//.test(path))
+  const without = filesIn(TESTS, ["e2e"])
+    .filter((path) => path.endsWith(".test.ts"))
     .filter((path) => {
       const isolation = `${"../".repeat(path.split("/").length - 1) || "./"}isolation.ts`;
       return !readFileSync(join(TESTS, path), "utf8").split("\n").includes(`import "${isolation}";`);
@@ -123,7 +124,7 @@ test("the session file is one of this run", () => {
 });
 
 describe("a test file that imports the isolation", () => {
-  const folder = join(TESTS, `isolation-import-check-${process.pid}`);
+  const folder = join(TESTS, temporaryFolderName("isolation-import-check"));
   const files = ["first", "second"].map((name) => join(folder, `${name}.test.ts`));
   const content = `import "../isolation.ts";
 import { expect, test } from "bun:test";
@@ -163,11 +164,37 @@ test.each([1, 2])("%d", async () => {
     expect(output).toContain("0 pass");
     expect(output).not.toContain("loaded");
   });
+
+  test("leaves no temporary folder behind in another folder", () => {
+    const { NOTE_MCP_DATA_DIR: _, ...env } = process.env;
+    const script = `try { await import(${JSON.stringify(join(TESTS, "isolation.ts"))}); } catch {}
+process.stdout.write(process.env.NOTE_MCP_DATA_DIR ?? "none");`;
+
+    const result = Bun.spawnSync([process.execPath, "--no-env-file", "-e", script], { cwd: TESTS, env });
+
+    expect(result.stdout.toString()).toBe("none");
+  });
+});
+
+test("every function of afterTest runs although others throw", async () => {
+  const ran: string[] = [];
+  const fail = (message: string) => (): never => {
+    throw new Error(message);
+  };
+  afterTest(() => void ran.push("first"));
+  afterTest(fail("one"));
+  afterTest(fail("two"));
+
+  await expect(undoChangesOfTest()).rejects.toMatchObject({ errors: [{ message: "two" }, { message: "one" }] });
+  expect(ran).toEqual(["first"]);
+
+  afterTest(fail("alone"));
+  await expect(undoChangesOfTest()).rejects.toThrow("alone");
 });
 
 describe("which tests run", () => {
-  const folder = join(TESTS, `isolation-check-${process.pid}`);
-  const e2eFolder = join(TESTS, "e2e", `isolation-check-${process.pid}`);
+  const folder = join(TESTS, temporaryFolderName("isolation-check"));
+  const e2eFolder = join(TESTS, "e2e", temporaryFolderName("isolation-check"));
   const marker = (name: string): string => `import { test } from "bun:test";\ntest("${name}", () => {});\n`;
 
   beforeAll(() => {

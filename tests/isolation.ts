@@ -16,18 +16,16 @@ function isE2e(testFile: string): boolean {
   return !/^\.\.|^[A-Za-z]:/.test(relative(resolve(import.meta.dir, "e2e"), testFile));
 }
 
-if (!runsE2e) {
-  delete process.env.USE_FILE_SESSION;
-  process.env.NOTE_MCP_DATA_DIR = join(makeTempDir(), "data");
-  blockExternalAccess();
-}
-
-// Bun reads bunfig.toml, which has this file as the preload, only in the current folder. Without the preload this file is
-// imported by the tests, and Bun runs the hooks below for the first test file alone.
 if (relative(REPOSITORY, realpathSync(process.cwd())) !== "") {
   throw new Error(
     `リポジトリの直下（${REPOSITORY}）で bun test を走らせてください。ほかの場所では通信が遮断されません`,
   );
+}
+
+if (!runsE2e) {
+  delete process.env.USE_FILE_SESSION;
+  process.env.NOTE_MCP_DATA_DIR = join(makeTempDir(), "data");
+  blockExternalAccess();
 }
 
 beforeEach(() => {
@@ -45,5 +43,4 @@ afterEach(async () => {
   await undoChangesOfTest();
 });
 
-// On a busy computer, deleting the folders takes longer than the 5 seconds of Bun
 afterAll(removeTempDirs, 60_000);

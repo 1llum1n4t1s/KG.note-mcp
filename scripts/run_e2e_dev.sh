@@ -16,6 +16,7 @@
 # The exit code is the one of the tests. It is not 0 if there are none to run.
 
 set -euo pipefail
+unset CDPATH
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -33,6 +34,7 @@ fi
 
 [ -n "$data_dir" ] || fail "開発用のデータディレクトリを引数か NOTE_MCP_DATA_DIR で指定してください"
 [ -d "$data_dir" ] || fail "データディレクトリがありません: $data_dir"
+data_dir="$(cd "$data_dir" && pwd)"
 [ -n "${NOTE_MCP_E2E_DEV_USER:-}" ] || fail "開発用アカウントのユーザー名を NOTE_MCP_E2E_DEV_USER で指定してください"
 
 export USE_FILE_SESSION=1

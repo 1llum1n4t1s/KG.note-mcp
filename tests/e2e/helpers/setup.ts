@@ -65,9 +65,7 @@ export async function removeSessionForTest(): Promise<void> {
 }
 
 async function finishTest(): Promise<void> {
-  // The next test must not get the page of this one, or wait for it
   await BrowserManager.getInstance().close();
-  // note.com refuses many requests in a row (Issue #166)
   await Bun.sleep(Number(process.env.NOTE_MCP_E2E_DELAY ?? DEFAULT_DELAY_SECONDS) * 1000);
 }
 

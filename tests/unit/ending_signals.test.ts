@@ -14,7 +14,6 @@ test("Windows also tells of Ctrl-Break and of a closed console", () => {
 
 test.each([
   ["linux", statusWith("0000000000001000"), true],
-  // nohup
   ["linux", statusWith("0000000000001001"), false],
   ["linux", unreadable, true],
   ["darwin", unreadable, true],

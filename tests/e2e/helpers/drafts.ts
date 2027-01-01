@@ -20,7 +20,6 @@ export async function createTestDraft(): Promise<Article> {
     title: e2eTitle("Draft Fixture"),
     body: "# Test Article\n\nThis is a test article created by E2E tests.",
   };
-  // note.com refuses many requests in a row (Issue #166)
   const article = await withRetry(() => createDraft(session, input), { backoffSeconds: 2 });
   deleteAfterTest(session, article.key);
   return article;

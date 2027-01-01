@@ -6,9 +6,10 @@ import { FileBasedSessionManager } from "../../src/auth/file_session.ts";
 import { DEV_USER_ENV } from "../e2e/helpers/dev_account.ts";
 import { createSession } from "../helpers/session.ts";
 import { makeTempDir } from "../helpers/temp_dir.ts";
+import { temporaryFolderName } from "../helpers/test_tree.ts";
 
 const ROOT = join(import.meta.dir, "../..");
-const FOLDER = join(ROOT, "tests/e2e", `setup-check-${process.pid}`);
+const FOLDER = join(ROOT, "tests/e2e", temporaryFolderName("setup-check"));
 const DEV_USER = "dev_user";
 const KEY = "n0123456789ab";
 
@@ -36,12 +37,12 @@ interface Outcome {
 }
 
 /** Runs a file of e2e tests in which nothing reaches note.com, on the file session of a user. */
-async function runE2e(tests: string, owner = DEV_USER): Promise<Outcome> {
+async function runE2e(tests: string, owner = DEV_USER, options: readonly string[] = []): Promise<Outcome> {
   const file = join(FOLDER, `${crypto.randomUUID()}.test.ts`);
   writeFileSync(file, PROLOGUE + tests);
   const dataDir = makeTempDir();
   await new FileBasedSessionManager(dataDir).save(createSession({ username: owner }));
-  const child = Bun.spawn([process.execPath, "--no-env-file", "test", file], {
+  const child = Bun.spawn([process.execPath, "--no-env-file", "test", ...options, file], {
     cwd: ROOT,
     env: {
       ...process.env,
@@ -95,16 +96,17 @@ describe("setUpE2e", () => {
   });
 
   test.concurrent("gives a deletion and a test more time than the limit of Bun", async () => {
-    const { exitCode, stdout, stderr } = await runE2e(`
+    const tests = `
       test("a", async () => {
         spyOn(deletion, "deleteDraft").mockImplementation(async (_session, key) => {
-          await Bun.sleep(5500);
+          await Bun.sleep(1200);
           print("deleted " + key);
         });
         deleteAfterTest(await realSession(), "${KEY}");
-        await Bun.sleep(5500);
+        await Bun.sleep(1200);
       });
-    `);
+    `;
+    const { exitCode, stdout, stderr } = await runE2e(tests, DEV_USER, ["--timeout", "1000"]);
     expect(stdout, stderr).toContain(`deleted ${KEY}\n`);
     expect(exitCode).toBe(0);
   }, 30_000);

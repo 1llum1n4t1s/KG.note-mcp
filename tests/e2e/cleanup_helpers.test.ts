@@ -24,7 +24,6 @@ describe("cleanup_helpers", () => {
       const { code } = await noteApiError(() => getArticle(session, key));
       expect(code).toBe(ErrorCode.ARTICLE_NOT_FOUND);
     } catch (error) {
-      // Not deleteDraftWithRetry: it is what failed
       await deleteDraft(session, key);
       throw error;
     }

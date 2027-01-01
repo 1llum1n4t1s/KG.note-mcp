@@ -468,7 +468,7 @@ scripts/run_e2e_dev.sh <開発用のデータディレクトリ> -t note_insert_
 
 ## 調査機能のテスト
 
-`tests/e2e/investigator.test.ts` は、PC の Chrome で通信の記録・分析・書き出しを通すテストです（1 件）。アカウントも note.com も使いませんが、ブラウザを起動するので `tests/e2e/` にあります。
+`tests/e2e/investigator.test.ts` は、PC の Chrome で通信の記録・分析・書き出しを通すテストです（10 件）。アカウントも note.com も使いませんが、ブラウザを起動するので `tests/e2e/` にあります。
 
 ```bash
 scripts/run_e2e_dev.sh <開発用のデータディレクトリ> -t 'a capture with a real Chrome'
